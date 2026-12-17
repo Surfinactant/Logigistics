@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Logigistics · 창고 현황</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101216;color:#f2f3f6;font:15px/1.5 'Malgun Gothic',sans-serif;font-variant-numeric:tabular-nums}main{max-width:1250px;padding:0 4% 60px;margin:auto}header,.row,nav,.between{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.between{justify-content:space-between}header{padding:22px 0;border-bottom:1px solid #303238}strong{font-size:23px;letter-spacing:-1px}svg{width:32px;vertical-align:middle;margin-right:8px}small,label,footer,.sub{color:#aab0bc;font-size:13px}h1{font-size:30px;letter-spacing:-1px;margin:28px 0 3px}h2{margin:0 0 12px;font-size:19px}p{margin:6px 0 18px}button,input,select{padding:11px 15px;border-radius:8px;border:1px solid #393d46;background:#20232b;color:inherit;font:inherit}button,select{cursor:pointer}button:hover,button:focus-visible,input:focus{border-color:#ffad42}button.active,.gold{background:#ffaf44;color:#191412;font-weight:bold;border-color:#ffaf44}#metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0}.tile,article,dialog,.empty{padding:20px;border-radius:14px;background:#1b1e24;border:1px solid #2d3037}b{display:block;font-size:29px;margin-top:6px}nav{margin:24px 0 16px}#query{flex:1;min-width:135px}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:14px}article{cursor:pointer;overflow-wrap:anywhere}article:hover{border-color:#ffaf44}article strong{font-size:18px}progress{width:100%;height:8px;accent-color:#ffaf44;margin:15px 0}progress::-webkit-progress-bar{background:#383c45;border-radius:5px}progress::-webkit-progress-value{background:#ffaf44;border-radius:5px}.ok{color:#74ddba}.warn{color:#ffb552}.bad{color:#ff827a}.empty{grid-column:1/-1;text-align:center;padding:45px 20px}.pill{font-size:12px;background:#30343c;padding:4px 9px;border-radius:6px}footer{margin-top:24px}dialog{color:inherit;width:min(94vw,640px);max-height:88vh;padding:24px}dialog::backdrop{background:#000b}label{display:block;margin:14px 0 6px}dialog input{width:100%}table{width:100%;border-collapse:collapse;text-align:left;table-layout:fixed}td,th{padding:11px 6px;border-bottom:1px solid #343741;overflow-wrap:anywhere}th{color:#9ca4b4;font-size:13px}td:last-child,th:last-child{text-align:right;width:23%}#table{grid-column:1/-1}#map{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-top:16px}#map button{padding:7px 0;font-size:12px}#map .full{color:#ffb552;background:#453523}#map .match{border-color:#7de2c4}#detail td:first-child,#detail th:first-child{width:15%}#detail{overflow-wrap:anywhere}a{color:#ffa945}button[hidden]{display:none}@media(max-width:680px){#metrics{grid-template-columns:1fr 1fr}.tile,article{padding:14px}b{font-size:23px}header{gap:16px}button,input,select{padding:10px;font-size:14px}#query{flex-basis:100%}h1{font-size:24px}dialog{padding:14px}}
+</style>
+<main>
+<header><strong><svg viewBox="0 0 40 40" fill="#ffae43"><path d="M2 11 20 2 38 11 20 20ZM2 15 18 23V39L2 31ZM22 23 38 15V31L22 39Z"/></svg>Logigistics</strong><div class="row"><small id="badge"></small><button id="demo">예시 보기</button><button id="connect" class="gold">서버 연결</button><button id="end" hidden>연결 해제</button></div></header>
+<h1>창고 현황</h1><div class="between"><span id="state" class="sub" role="status"></span><small>조회 전용 · 8초마다 갱신</small></div>
+<section id="metrics"></section>
+<nav><button class="active" id="boxes">상자별</button><button id="all">품목별</button><select id="pc" aria-label="창고"></select><select id="role" aria-label="역할"><option value="">전체 역할</option><option value="store">보관</option><option value="in">입고</option><option value="out">출고</option><option value="down">연결 오류</option></select><input id="query" type="search" placeholder="아이템 이름, ID, 상자 검색" aria-label="검색"></nav>
+<section id="grid"></section>
+<footer>수량과 슬롯 통계는 선택한 범위에서 연결된 보관 상자만 집계합니다. 입출고 상자와 오래된 자료는 합계에서 제외됩니다.</footer>
+</main>
+<dialog id="login"><form id="form"><div class="between"><h2>창고 연결</h2><button type="button" id="close">닫기</button></div><label for="url">Python 설정기 주소</label><input id="url" required type="url" placeholder="https://…trycloudflare.com"><label for="key">웹 조회 키</label><input id="key" type="password" required autocomplete="off" placeholder="설정기 → 연결 설정 → 웹 조회 키 복사"><p class="sub">직접 관리하는 주소만 입력하세요. 키는 현재 탭의 메모리에서만 사용합니다. 중앙 컴퓨터 키는 입력하지 마세요.</p><button class="gold">연결하기</button></form></dialog>
+<dialog id="detail"><div class="between"><strong id="name"></strong><button id="dismiss">닫기</button></div><div id="map"></div><div id="contents"></div></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('ko-KR'),esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),roles={in:'입고',out:'출고',store:'보관'};
+let data=null,mode='boxes',demo=false,failed=false,base='',token='',session=0,chosen='',received=0;
+const local=location.hostname==='127.0.0.1';
+$('url').value=local?location.origin:'http://127.0.0.1:4387';
+function reset(){
+ session++;data=null;token=base='';failed=demo=false;chosen='';$('pc').innerHTML='';$('query').value='';$('role').value='';$('detail').close();$('key').value='';render()
+}
+$('connect').onclick=()=>$('login').showModal();
+$('close').onclick=()=>{$('key').value='';$('login').close()};
+$('dismiss').onclick=()=>$('detail').close();
+$('end').onclick=reset;
+$('form').onsubmit=e=>{
+ e.preventDefault();const u=new URL($('url').value);
+ if((u.protocol!=='https:'&&!(u.protocol==='http:'&&u.hostname==='127.0.0.1'))||u.username||u.password||u.pathname!=='/'||u.search||u.hash)return alert('HTTPS 기본 주소 또는 http://127.0.0.1:4387 을 입력하세요.');
+ const k=$('key').value.trim();reset();base=u.origin;token=k;$('login').close();$('state').textContent='연결 중…';poll()
+};
+let busy=-1;
+async function poll(){
+ if(!token||busy===session)return;
+ const id=session;busy=id;
+ try{
+ const res=await fetch(base+'/view',{headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6500)});
+ if(!res.ok)throw Error(res.status===403?'웹 조회 키를 확인하세요.':'서버 응답 오류 '+res.status);
+ const d=await res.json();if(id!==session)return;
+ if(!Array.isArray(d.warehouses))throw Error('설정기 버전을 확인하세요.');
+ data=d;received=Date.now();failed=false;render()
+ }catch(e){if(id===session){failed=true;render();$('state').textContent=(data?'마지막 수신값 표시 중 · ':'')+(e.name==='Error'?e.message:'연결 실패 · 설정기 주소, HTTPS 터널 및 브라우저 로컬 네트워크 권한을 확인하세요.')}}finally{if(busy===id)busy=-1}
+}
+setInterval(poll,8000);
+function inspect(b){
+ $('name').textContent='PC '+b.pc+' / '+b.name;
+ const slots=new Map(b.slots.map(x=>[x.slot,x]));
+ $('map').replaceChildren();
+ for(let i=1;i<=Math.min(b.size,540);i++){
+ const x=slots.get(i),cell=document.createElement('button');cell.textContent=x?fmt(x.count):'·';cell.title=i+' · '+(x?x.key:'빈 칸');
+ if(x){cell.className='full';cell.onclick=()=>{$('slot'+i)?.scrollIntoView({block:'center'});$('slot'+i)?.animate([{background:'#91571e'},{background:'transparent'}],900)}}
+ $('map').append(cell)
+ }
+ $('contents').innerHTML='<p class="sub">'+(b.live?'연결됨':'마지막 수신값 또는 연결 끊김')+'</p><table><tr><th>슬롯</th><th>아이템</th><th>수량</th></tr>'+[...b.slots].sort((a,b)=>a.slot-b.slot).map(x=>'<tr id="slot'+Number(x.slot)+'"><td>'+Number(x.slot)+'</td><td>'+esc(x.label)+'<br><small>'+esc(x.key)+'</small></td><td>'+fmt(x.count)+'</td></tr>').join('')+'</table>';
+ if(!$('detail').open)$('detail').showModal()
+}
+function render(){
+ const wh=data?.warehouses||[],pc=$('pc').value,q=$('query').value.trim().toLowerCase(),role=$('role').value;
+ $('pc').replaceChildren(new Option('전체 창고',''),...wh.map(w=>new Option('PC '+w.pc+' · '+w.bins.length+'개',w.pc)));
+ $('pc').value=wh.some(w=>String(w.pc)===pc)?pc:'';
+ const bins=wh.filter(w=>!pc||String(w.pc)===pc).flatMap(w=>w.bins.map(b=>({...b,pc:w.pc,live:!failed&&b.online&&data.now-w.updated<45,observer:w.observer})));
+ const matches=x=>(x.key+' '+x.label).toLowerCase().includes(q);
+ const list=bins.filter(b=>(!role||(role==='down'?!b.live:b.role===role))&&(b.name.toLowerCase().includes(q)||b.slots.some(matches)));
+ const stock=list.filter(b=>b.live&&b.role==='store');
+ const sum=(a,f)=>a.reduce((n,x)=>n+f(x),0);
+ const slots=sum(stock,b=>b.size),used=sum(stock,b=>b.slots.length);
+ const items=new Map();
+ for(const b of stock)for(const x of b.slots){
+ if(!matches(x)&&!b.name.toLowerCase().includes(q))continue;
+ if(!items.has(x.key))items.set(x.key,{...x,count:0,where:new Set()});
+ let r=items.get(x.key);r.count+=x.count;r.where.add('PC '+b.pc+' / '+b.name)
+ }
+ $('badge').className=demo?'warn':failed?'bad':data?'ok':'sub';
+ $('badge').textContent=demo?'예시 데이터':failed?'연결 오류':data?'● 설정기 연결됨':'미연결';
+ $('end').hidden=!token&&!demo;
+ $('state').textContent=demo?'실제 서버와 연결되지 않은 예시 화면입니다.':data?'최근 조회 '+new Date(received).toLocaleTimeString('ko-KR')+' · 창고 컴퓨터 '+wh.length+'대':'Python 설정기의 웹 조회 키로 연결하세요.';
+ $('metrics').innerHTML=[['표시 상자',fmt(list.length)],['보관 품목',fmt(items.size)+'종'],['보관 수량',fmt(sum([...items.values()],r=>r.count))+'개'],['사용 슬롯',fmt(used)+' / '+fmt(slots)]].map(([t,v])=>'<div class="tile"><small>'+t+'</small><b>'+(!data||failed?'—':v)+'</b></div>').join('');
+ const g=$('grid');g.replaceChildren();
+ if(mode==='boxes')for(const b of list){
+ const a=document.createElement('article');a.tabIndex=0;a.setAttribute('role','button');
+ a.innerHTML='<div class="between"><span class="pill">PC '+Number(b.pc)+' · '+(b.observer?'관측':roles[b.role])+'</span><small class="'+(b.live?'ok':'bad')+'">'+(b.live?'● 연결됨':'연결 끊김')+'</small></div><h3>'+esc(b.name)+'</h3><div class="between"><strong>'+fmt(sum(b.slots,x=>x.count))+'개</strong><small>'+b.slots.length+' / '+Number(b.size)+' 슬롯</small></div><progress max="'+(Number(b.size)||1)+'" value="'+b.slots.length+'"></progress><div class="sub">'+(b.slots.length?[...b.slots].sort((x,y)=>y.count-x.count).slice(0,2).map(x=>esc(x.label)+' × '+fmt(x.count)).join(' · '):b.live?'비어 있음':'정보 없음')+'</div>';
+ a.onclick=()=>{chosen=b.pc+'/'+b.name;inspect(b)};a.onkeydown=e=>{if(e.key==='Enter')a.click()};g.append(a)
+ }
+ if(mode==='all'&&items.size)g.innerHTML='<table id="table"><tr><th>보관 품목</th><th>보관 위치</th><th>합계</th></tr>'+[...items.values()].sort((a,b)=>b.count-a.count).map(r=>'<tr><td>'+esc(r.label)+'<br><small>'+esc(r.key)+'</small></td><td>'+[...r.where].map(esc).join('<br>')+'</td><td>'+fmt(r.count)+'</td></tr>').join('')+'</table>';
+ if(!g.children.length)g.innerHTML='<div class="empty"><h2>'+(!data?'창고를 연결하세요':!wh.length?'창고 데이터 수신 대기 중':'표시할 항목이 없습니다')+'</h2><span class="sub">'+(!data?'서버 연결을 누르거나 예시 보기로 화면을 확인하세요.':!wh.length?'게임에서 logi link 후 logi를 실행하세요.':'검색어나 역할 필터를 확인하세요. 품목별 탭은 연결된 보관 상자만 표시합니다.')+'</span></div>';
+ if($('detail').open){let b=bins.find(b=>b.pc+'/'+b.name===chosen);if(b)inspect(b);else $('detail').close()}
+}
+for(const id of ['boxes','all'])$(id).onclick=()=>{mode=id;for(const t of ['boxes','all'])$(t).classList.toggle('active',t===id);render()};
+for(const id of ['pc','query','role'])$(id).oninput=render;
+$('demo').onclick=()=>{
+ reset();demo=true;const names=['Iron Ingot','Gold Ingot','Redstone','Diamond','Oak Log','Stone'];
+ data={now:0,warehouses:[8,12].map((pc,j)=>({pc,updated:0,bins:Array.from({length:5},(_,i)=>({name:'minecraft:chest_'+(j*5+i),role:i===3?'in':i===4?'out':'store',online:!(i===4&&j),size:27,slots:Array.from({length:i===4?0:4+i*3},(_,k)=>{const label=names[(k+i+j)%6];return {slot:k+1,key:'minecraft:'+label.toLowerCase().replace(' ','_'),label,count:64-k}})}))}))};render()
+};
+render()
+</script></html>
