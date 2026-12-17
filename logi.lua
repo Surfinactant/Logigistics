@@ -1,4 +1,4 @@
--- Logigistics 2.2 | Surfinactant/Logigistics
+-- Logigistics 3.0 | Surfinactant/Logigistics
 local mode=...
 local sessionUrl,sessionKey=quickUrl,quickToken
 local cfg="/logi.cfg"
@@ -54,14 +54,43 @@ if mode=="link" then
  c.url,c.token=url,token
  save(cfg,c);print("Saved. Run logi");return
 end
+-- A shared desk has a public label and a fixed set of input and output chests.
+local function ports(t,devices)
+ local labels,ids,assigned={},{},{}
+ if t.desks==nil then return true end
+ if type(t.desks)~="table" or #t.desks>64 then return false,"Invalid desks" end
+ for _,d in ipairs(t.desks) do
+  if type(d)~="table" or type(d.name)~="string" or #d.name>16 or not d.name:match("^[%w_%-]+$") or labels[d.name:lower()] then return false,"Invalid station name" end
+  if type(d.pc)~="number" or d.pc<0 or d.pc%1~=0 or ids[d.pc] then return false,"Invalid terminal ID" end
+  labels[d.name:lower()]=true;ids[d.pc]=true
+  if type(d.ins)~="table" or type(d.outs)~="table" or #d.outs<1 then return false,"Need destination chest" end
+  for i,group in ipairs({d.ins,d.outs}) do
+   for _,n in ipairs(group) do
+    if type(n)~="string" then return false,"Invalid chest" end
+    if assigned[n] then return false,"Duplicate device" end
+    assigned[n]=true
+    if not ((i==1 and n==t.input) or (i==2 and n==t.output)) then devices[#devices+1]=n end
+   end
+  end
+ end
+ return true
+end
+local function hasInput(t)
+ if t.input and t.input~="" then return true end
+ for _,d in ipairs(t.desks or {}) do if #d.ins>0 then return true end end
+ return false
+end
 local function validate(t)
  if type(t)~="table" or type(t.store)~="table" or #t.store<1 or type(t.output)~="string"
   or type(t.auto)~="boolean" or type(t.interval)~="number" or t.interval%1~=0 or t.interval<2 or t.interval>15 then
   return false,"Invalid settings"
  end
  local devices={t.output}
- if t.input and t.input~="" then devices[#devices+1]=t.input elseif t.auto then return false,"No input" end
+ if t.input and t.input~="" then devices[#devices+1]=t.input end
  for _,n in ipairs(t.store) do devices[#devices+1]=n end
+ local valid,why=ports(t,devices)
+ if not valid then return false,why end
+ if t.auto and not hasInput(t) then return false,"No input" end
  local seen={}
  for _,n in ipairs(devices) do
   if type(n)~="string" or seen[n] then return false,"Duplicate device" end
@@ -81,13 +110,38 @@ local function validate(t)
  return false,"Check devices and shared cable"
 end
 local function apply(t)
+ if type(t)=="table" and t.desks==nil then t.desks=c.desks end
  local ok,why=validate(t)
  if not ok then return false,why end
- local nextCfg={input=t.input~="" and t.input or nil,output=t.output,store=t.store,auto=t.auto,
+ local nextCfg={desks=t.desks,input=t.input~="" and t.input or nil,output=t.output,store=t.store,auto=t.auto,
   interval=t.interval,url=c.url,token=c.token,revision=(c.revision or 0)+1}
  save(cfg,nextCfg)
  c=nextCfg
  return true,"Settings saved"
+end
+if mode=="station" then
+ assert(c.store,"Run logi setup first")
+ c.desks=c.desks or {}
+ for i,d in ipairs(c.desks) do print(i.." "..d.name.." PC "..d.pc) end
+ local action=ask("Add: Enter / Remove: number")
+ if action~="" then
+  assert(c.desks[tonumber(action)],"Unknown number")
+  table.remove(c.desks,tonumber(action))
+ else
+  local d={name=ask("Station name (ASCII)"),pc=tonumber(ask("Terminal PC ID"))}
+  local ns=discover()
+  local function pick(s)
+   local out={}
+   for v in ask(s):gmatch("[^,%s]+") do out[#out+1]=assert(ns[tonumber(v)],"Invalid number") end
+   return out
+  end
+  d.ins=pick("IN numbers (blank allowed)")
+  d.outs=pick("OUT numbers")
+  table.insert(c.desks,d)
+ end
+ c.auto=c.auto==true;c.interval=c.interval or 4
+ if ask("Share stock with network users? YES")=="YES" then assert(apply(c));print("Saved. Run logi") end
+ return
 end
 if mode=="pairtest" then
  local t={input="",output="minecraft:chest_1",store={"minecraft:chest_0"},auto=false,interval=4}
@@ -133,7 +187,7 @@ end
 local rows,stock,missing,used,total={}, {},{},0,0
 local logs=loadFile("/logi.history",{})
 local status,link="Ready","LOCAL"
-local auto=c.input~=nil and c.auto~=false
+local auto=hasInput(c) and c.auto~=false
 if not c.store then status="Use desktop > Warehouse settings" end
 local function note(msg)
  status=msg
@@ -167,7 +221,7 @@ local function scan()
       local d=call(n,"getItemDetail",slot)
       labels[k]=d and d.displayName or x.name
      end
-     stock[k]={key=k,label=labels[k],count=0,loc={}}
+     stock[k]={key=k,label=labels[k],search=(k.." "..labels[k]):lower(),count=0,loc={}}
      rows[#rows+1]=stock[k]
     end
     local r=stock[k]
@@ -182,6 +236,17 @@ local function scan()
   if not list then missing[#missing+1]=n end
   describe(n,n==c.output and "out" or "in",list,call(n,"size"))
  end
+ for _,d in ipairs(c.desks or {}) do
+  for i,g in ipairs({d.ins,d.outs}) do
+   for _,n in ipairs(g) do
+    if n~=c.input and n~=c.output then
+    local list=call(n,"list")
+    if not list then missing[#missing+1]=n end
+    describe(n,i==1 and "in" or "out",list,call(n,"size"))
+    end
+   end
+  end
+ end
  table.sort(rows,function(a,b)return a.key<b.key end)
 end
 local function move(n,slot,k,dest,count)
@@ -189,20 +254,26 @@ local function move(n,slot,k,dest,count)
  if not x or key(x)~=k then return 0 end
  return call(n,"pushItems",dest,slot,math.min(count,x.count)) or 0
 end
-local function withdraw(k,q,src)
+local function withdraw(k,q,src,outputs)
  local r=stock[k]
  local left=q
  if r then
-  for _,p in ipairs(r.loc) do
-   left=left-move(p[1],p[2],k,c.output,left)
+  for _,out in ipairs(outputs or {c.output}) do
+   if peripheral.isPresent(out) then
+    for _,p in ipairs(r.loc) do
+     left=left-move(p[1],p[2],k,out,left)
+     if left==0 then break end
+    end
+   end
    if left==0 then break end
   end
  end
  note(src..(left>0 and " PARTIAL " or " OUT ")..(q-left).."/"..q.." "..k)
  return q-left
 end
-local function deposit()
- local list=call(c.input,"list") or {}
+local function deposit(input)
+ local list=call(input,"list") or {}
+ local moved,requested=0,0
  local changed=false
  for slot,x in pairs(list) do
   local k,left=key(x),x.count
@@ -210,22 +281,23 @@ local function deposit()
   local function try(n)
    if left>0 and not seen[n] then
     seen[n]=true
-    left=left-move(c.input,slot,k,n,left)
+    left=left-move(input,slot,k,n,left)
    end
   end
   if stock[k] then for _,p in ipairs(stock[k].loc) do try(p[1]) end end
   for _,n in ipairs(c.store or {}) do if left==0 then break end;try(n) end
+  moved=moved+x.count-left;requested=requested+x.count
   if left<x.count then note("IN +"..(x.count-left).." "..k);changed=true end
   if left>0 then status="Input pending: check space/network" end
  end
- return changed
+ return changed,moved,requested
 end
 local result={}
 local function sync()
  local endpoint=sessionUrl or c.url
  if not endpoint or endpoint=="" then return end
  if not http then link="HTTP OFF";return end
- local data={bins=bins,version=2,devices=discover(true),settings={input=c.input or "",output=c.output or "",store=c.store or {},auto=auto,interval=c.interval or 4,revision=c.revision or 0},pc=os.getComputerID(),items={},logs=logs,missing=missing,used=used,total=total,result=result,status=status}
+ local data={bins=bins,version=2,devices=discover(true),settings={desks=c.desks or {},input=c.input or "",output=c.output or "",store=c.store or {},auto=auto,interval=c.interval or 4,revision=c.revision or 0},pc=os.getComputerID(),items={},logs=logs,missing=missing,used=used,total=total,result=result,status=status}
  for i,r in ipairs(rows) do data.items[i]={key=r.key,label=r.label,count=r.count} end
  local ok,h,err,fail=pcall(http.post,{url=endpoint.."/sync",body=textutils.serializeJSON(data),
   headers={["Content-Type"]="application/json",Authorization="Bearer "..(sessionKey or c.token)},timeout=4,redirect=false})
@@ -267,6 +339,99 @@ if mode=="watch" then
   sleep(8)
  end
 end
+-- Only the warehouse owner can change station routing. The client never supplies a chest.
+local boot=tostring(os.epoch and os.epoch("utc") or 0).."-"..os.getComputerID().."-"..math.random(100000,999999)
+local recent,sequence={},{}
+local function desk(name)
+ for _,d in ipairs(c.desks or {}) do if d.name==name then return d end end
+end
+local function online(names)
+ for _,n in ipairs(names) do if peripheral.isPresent(n) then return true end end
+ return false
+end
+local function process(req)
+ if type(req)~="table" or req.v~="LG3" or not c.store or not c.desks or #c.desks==0 then return end
+ if type(req.id)~="string" or #req.id>72 or type(req.pc)~="number" then return end
+ local version=boot..":"..(c.revision or 0)
+ local answer={v="LG3",id=req.id,pc=req.pc,version=version,hub=os.getComputerID(),hop=req.hop}
+ if req.op=="list" then
+  answer.places={}
+  for i,d in ipairs(c.desks) do
+   answer.places[i]={name=d.name,pc=d.pc,ok=online(d.outs),receive=online(d.ins)}
+  end
+  local query=type(req.q)=="string" and req.q:sub(1,48):lower() or ""
+  local offset=math.max(0,math.floor(tonumber(req.offset) or 0))
+  local limit=math.min(48,math.max(1,math.floor(tonumber(req.limit) or 12)))
+  answer.items={};answer.total=0
+  for _,r in ipairs(rows) do
+   if query=="" or r.search:find(query,1,true) then
+    answer.total=answer.total+1
+    if answer.total>offset and #answer.items<limit then
+     answer.items[#answer.items+1]={key=r.key,label=r.label,count=r.count}
+    end
+   end
+  end
+  return answer
+ end
+ if req.op~="order" and req.op~="collect" then return end
+ if req.hub~=answer.hub then return end
+ local rid=req.pc.."/"..req.id
+ if recent[rid] then return recent[rid] end
+ local d=desk(req.dest)
+ if req.version~=version or not d then answer.error="Refresh & try again";return answer end
+ local action=req.op=="collect"
+ if not online(action and d.ins or d.outs) then answer.error="Chest offline";return answer end
+ if not action then
+  if type(req.lines)~="table" or #req.lines<1 or #req.lines>16 then answer.error="Bad cart";return answer end
+  local seen={}
+  for _,x in ipairs(req.lines) do
+   if type(x)~="table" or type(x.key)~="string" or #x.key>512 or seen[x.key] or type(x.qty)~="number" or x.qty<1 or x.qty>4096 or x.qty%1~=0 then answer.error="Invalid line";return answer end
+   seen[x.key]=true
+  end
+ end
+ sequence[#sequence+1]=rid
+ if #sequence>256 then recent[table.remove(sequence,1)]=nil end
+ recent[rid]={v="LG3",pc=req.pc,version=version,id=req.id,hub=answer.hub,hop=req.hop,error="Check chest first"}
+ answer.done={};answer.moved=0;answer.requested=0
+ if action then
+  for _,n in ipairs(d.ins) do
+   local _,count,totalIn=deposit(n)
+   answer.moved=answer.moved+count;answer.requested=answer.requested+totalIn
+  end
+ else
+  for _,x in ipairs(req.lines) do
+   local n=withdraw(x.key,x.qty,d.name.." #"..req.pc,d.outs)
+   answer.done[#answer.done+1]={key=x.key,qty=x.qty,moved=n}
+   answer.requested=answer.requested+x.qty
+   answer.moved=answer.moved+n
+  end
+ end
+ recent[rid]=answer
+ return answer,true
+end
+local function sendReply(side,reply)
+ if reply then call(side,"transmit",47201,47200,reply) end
+end
+local opened={}
+local function radios()
+ for _,side in ipairs(peripheral.getNames()) do
+  if peripheral.hasType(side,"modem") and not call(side,"isOpen",47200) then
+   call(side,"open",47200);opened[side]=true
+  end
+ end
+end
+local mailbox={}
+local function capture()
+ while true do
+  local ev,side,ch,rc,msg=os.pullEvent()
+  if ev=="modem_message" and ch==47200 and type(msg)=="table" and msg.v=="LG3" then
+   if #mailbox<80 then
+    mailbox[#mailbox+1]={side,msg}
+    if #mailbox==1 then os.queueEvent("logi_ready") end
+   end
+  elseif ev=="peripheral" then radios() end
+ end
+end
 local w,h=term.getSize()
 local filter,selected,page,amount,field="",nil,1,"64","search"
 local visible={}
@@ -282,12 +447,12 @@ local function draw()
  if revision~=c.revision then selected=nil;revision=c.revision;page=1 end
  local list={}
  for _,r in ipairs(rows) do
-  if (r.label.." "..r.key):lower():find(filter:lower(),1,true) then list[#list+1]=r end
+  if r.search:find(filter:lower(),1,true) then list[#list+1]=r end
  end
  local cap=h-7
  local pages=math.max(1,math.ceil(#list/cap))
  page=math.min(pages,math.max(1,page))
- line(1," LOGIGISTICS   /   "..link.."     Slots "..used.."/"..total,colors.orange,colors.black)
+ line(1," DC #"..os.getComputerID().."  "..link.."  "..#(c.desks or {}).." desks  "..used.."/"..total,colors.orange,colors.black)
  line(2," Find  "..filter..(field=="search" and "_" or ""),colors.gray)
  line(3," Item   "..page.."/"..pages.."    Offline "..#missing.."      Count",colors.black,#missing>0 and colors.red or colors.orange)
  visible={}
@@ -309,17 +474,33 @@ local function send()
 end
 local function refresh()
  scan()
- if auto and deposit() then scan() end
+ if auto then
+  local changed=c.input and deposit(c.input)
+  for _,d in ipairs(c.desks or {}) do
+   for _,n in ipairs(d.ins) do if n~=c.input and deposit(n) then changed=true end end
+  end
+  if changed then scan() end
+ end
  local ok,err=pcall(sync)
  if not ok then link="GUI ERR";status=tostring(err) end
 end
 assert(w>=45 and h>=10,"Use Advanced Computer")
+local function hub()
 line(1,"Scanning warehouse...")
 refresh();draw()
 local timer=os.startTimer(c.interval or 4)
+local deadline=os.clock()+(c.interval or 4)
 while true do
- local e,a,x,y=os.pullEvent()
- if e=="timer" and a==timer then refresh();timer=os.startTimer(c.interval or 4)
+ local e,a,x,y
+ if #mailbox>0 then
+  local pair=table.remove(mailbox,1)
+  local ok,res,dirty=pcall(process,pair[2])
+  if ok then sendReply(pair[1],res) else status="Order error: "..tostring(res) end
+  if dirty or not ok then scan();draw() end
+  if #mailbox>0 then os.queueEvent("logi_ready") end
+ end
+ if os.clock()>=deadline then e,a="timer",timer else e,a,x,y=os.pullEvent() end
+ if e=="timer" and a==timer then refresh();timer=os.startTimer(c.interval or 4);deadline=os.clock()+(c.interval or 4)
  elseif e=="mouse_scroll" then page=page+a
  elseif e=="mouse_click" and a==1 then
   if visible[y] then selected=visible[y].key;field="qty"
@@ -334,7 +515,7 @@ while true do
   elseif y==h-1 then
    if x<=6 then page=page-1 elseif x<=12 then page=page+1 elseif x<=23 then scan()
    elseif x<=35 then
-    if c.input then
+    if hasInput(c) then
      auto=not auto;c.auto=auto;c.revision=(c.revision or 0)+1;save(cfg,c)
     else status="No input. Run logi setup to add one." end
    elseif x<=43 then break end
@@ -352,3 +533,10 @@ while true do
  if e then draw() end
 end
 term.setBackgroundColor(colors.black);term.setTextColor(colors.white);term.clear();term.setCursorPos(1,1)
+end
+if parallel then
+ radios()
+ local ok,err=pcall(parallel.waitForAny,hub,capture)
+ for side in pairs(opened) do call(side,"close",47200) end
+ if not ok then error(err,0) end
+else hub() end
