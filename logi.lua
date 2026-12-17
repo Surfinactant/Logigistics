@@ -1,5 +1,6 @@
--- Logigistics 2.1 | Surfinactant/Logigistics
+-- Logigistics 2.2 | Surfinactant/Logigistics
 local mode=...
+local sessionUrl,sessionKey=quickUrl,quickToken
 local cfg="/logi.cfg"
 local function loadFile(path,default)
  if not fs.exists(path) then return default end
@@ -106,7 +107,7 @@ if mode=="import" then
  if ask("Save? type YES")=="YES" then print(select(2,apply(t))) end
  return
 end
-if mode~="watch" and ((not c.store and (not c.url or c.url=="")) or mode=="setup") then
+if mode~="watch" and ((not c.store and not sessionUrl and (not c.url or c.url=="")) or mode=="setup") then
  local names=discover()
  assert(#names>=2,"Need 2 wired inventories. Check full modems.")
  local a,b=tonumber(ask("IN number (0 = none)")),tonumber(ask("OUT number"))
@@ -221,12 +222,13 @@ local function deposit()
 end
 local result={}
 local function sync()
- if not c.url or c.url=="" then return end
+ local endpoint=sessionUrl or c.url
+ if not endpoint or endpoint=="" then return end
  if not http then link="HTTP OFF";return end
  local data={bins=bins,version=2,devices=discover(true),settings={input=c.input or "",output=c.output or "",store=c.store or {},auto=auto,interval=c.interval or 4,revision=c.revision or 0},pc=os.getComputerID(),items={},logs=logs,missing=missing,used=used,total=total,result=result,status=status}
  for i,r in ipairs(rows) do data.items[i]={key=r.key,label=r.label,count=r.count} end
- local ok,h,err,fail=pcall(http.post,{url=c.url.."/sync",body=textutils.serializeJSON(data),
-  headers={["Content-Type"]="application/json",Authorization="Bearer "..c.token},timeout=4,redirect=false})
+ local ok,h,err,fail=pcall(http.post,{url=endpoint.."/sync",body=textutils.serializeJSON(data),
+  headers={["Content-Type"]="application/json",Authorization="Bearer "..(sessionKey or c.token)},timeout=4,redirect=false})
  if not ok or not h then
   if fail then fail.close() end
   link="GUI ERR";status=tostring(ok and err or h);return
