@@ -19,7 +19,7 @@ class Assets:
             def add(path):
                 z,names=resources.open_pack(path)
                 if names-known:
-                    known.update(names);self.inbox.put((z,names))
+                    resources.read_names(z,names);known.update(names);self.inbox.put((z,names))
                 else:z.close()
             try:
                 for path in resources.installed():
@@ -27,6 +27,10 @@ class Assets:
                         if path.is_file():add(path)
                         if known.issuperset({'minecraft',*resources.PROJECTS}):break
                     except (OSError,zipfile.BadZipFile):continue
+                try:
+                    resources.LANG['ko_kr'].update(resources.korean())
+                    self.inbox.put((None,True))
+                except Exception:self.inbox.put((None,'ko_kr'))
                 for ns in ['minecraft',*resources.PROJECTS]:
                     if ns in known:continue
                     try:add(resources.download(ns))
@@ -39,6 +43,7 @@ class Assets:
         while not self.inbox.empty():
             z,names=self.inbox.get()
             if z:self.packs.append(z);self.known.update(names)
+            elif names is True:pass
             elif names:self.errors.add(names)
             else:self.loading=False
             changed=True
@@ -114,7 +119,7 @@ class Chest(tk.Frame):
         self.bind('<Unmap>',lambda e:self.hide())
 
     def update_rows(self,rows):
-        if rows and not self.assets.started:
+        if not self.assets.started:
             self.assets.start()
             self.after(200,self.poll)
         if self.rows==rows:return
@@ -124,7 +129,9 @@ class Chest(tk.Frame):
         self.paint()
 
     def poll(self):
-        if self.assets.poll():self.paint()
+        if self.assets.poll():
+            self.paint()
+            self.event_generate("<<NamesLoaded>>")
         if self.assets.loading:self.after(200,self.poll)
 
     def hide(self):
@@ -186,8 +193,19 @@ class Chest(tk.Frame):
         t=self.tip=tk.Toplevel(self);t.key=r['key']
         t.withdraw();t.overrideredirect(True);t.configure(bg='#6634ad',padx=2,pady=2)
         data=info(r)
+        kr,en,guess=resources.names(r['key'],r['label'])
+        head=tk.Frame(t,bg='#180f24')
+        head.pack(fill='x')
+        def fragment(text,fg='#ffd777',size=10):
+            tk.Label(head,text=text,bg='#180f24',fg=fg,font=('Malgun Gothic',size,'bold'),wraplength=240).pack(side='left')
+        fragment('  '+(kr or en))
+        if guess:fragment(' (?)','#ff922c',8)
+        if kr:fragment(' ('+en+')  ')
+        ident=r['key'].partition('#')[0]
+        data=[ident]+[v for v in data[1:] if v!=ident]
+        if r['label'] not in (ident,kr,en):data.insert(1,r['label'])
         for i,line in enumerate(data):
-            color='#ffd777' if i==0 else '#ad94e2' if line.startswith('✦') else '#b2bbc9' if ':' in line or line.startswith('NBT') else '#f1ebff'
+            color='#a9a1bc' if i==0 else '#ad94e2' if line.startswith('✦') else '#b2bbc9' if ':' in line or line.startswith('NBT') else '#f1ebff'
             tk.Label(t,text=line,bg='#180f24',fg=color,padx=10,pady=1,anchor='w',justify='left',
                      wraplength=380,font=('Malgun Gothic',10 if i==0 else 9,'bold' if i==0 else 'normal')).pack(fill='x')
         t.update_idletasks()
