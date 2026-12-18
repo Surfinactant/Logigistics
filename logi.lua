@@ -1,4 +1,4 @@
--- Logigistics 3.2 | Surfinactant/Logigistics
+-- Logigistics 3.3 | Surfinactant/Logigistics
 local mode=...
 local sessionUrl,sessionKey=quickUrl,quickToken
 local cfg="/logi.cfg"
@@ -61,9 +61,17 @@ local function ports(t,devices)
  if type(t.desks)~="table" or #t.desks>64 then return false,"Invalid desks" end
  for _,d in ipairs(t.desks) do
   if type(d)~="table" or type(d.name)~="string" or #d.name>16 or not d.name:match("^[%w_%-]+$") or labels[d.name:lower()] then return false,"Invalid station name" end
-  if type(d.pc)~="number" or d.pc<0 or d.pc%1~=0 or ids[d.pc] then return false,"Invalid terminal ID" end
-  labels[d.name:lower()]=true;ids[d.pc]=true
-  if type(d.ins)~="table" or type(d.outs)~="table" or #d.outs<1 then return false,"Need destination chest" end
+  local pcs=d.pcs or {d.pc}
+  if type(pcs)~="table" or (not d.pcs and not d.pc) then return false,"Invalid terminal ID" end
+  for _,id in ipairs(pcs) do
+   if type(id)~="number" or id<0 or id>2147483647 or id%1~=0 or ids[id] then return false,"Invalid terminal ID" end
+   ids[id]=true
+  end
+  if d.pcs then d.pc=pcs[1] or -1 end
+  labels[d.name:lower()]=true
+  if type(d.ins)~="table" or type(d.outs)~="table" or (#d.outs==0 and (#d.ins==0 or not d.pcs)) then return false,"Need chest" end
+  if d.auto~=nil and (type(d.auto)~="boolean" or (d.auto and #d.ins==0)) then return false,"Invalid pickup" end
+  if d.title and (type(d.title)~="string" or #d.title>240) then return false,"Invalid title" end
   for i,group in ipairs({d.ins,d.outs}) do
    for _,n in ipairs(group) do
     if type(n)~="string" then return false,"Invalid chest" end
@@ -79,6 +87,14 @@ local function hasInput(t)
  if t.input and t.input~="" then return true end
  for _,d in ipairs(t.desks or {}) do if #d.ins>0 then return true end end
  return false
+end
+local function pickupEnabled(t)
+ local main=t.input and t.input~=""
+ for _,d in ipairs(t.desks or {}) do
+  if #d.ins>0 and d.auto~=false then return true end
+  for _,n in ipairs(d.ins) do if n==t.input then main=false end end
+ end
+ return main
 end
 local function validate(t)
  if type(t)~="table" or type(t.store)~="table" or #t.store<1 or type(t.output)~="string"
@@ -161,13 +177,15 @@ end
 if mode=="station" then
  assert(c.store,"Run logi setup first")
  c.desks=c.desks or {}
- for i,d in ipairs(c.desks) do print(i.." "..d.name.." PC "..d.pc) end
+ for i,d in ipairs(c.desks) do print(i.." "..d.name.." PC "..table.concat(d.pcs or {d.pc},",")) end
  local action=ask("Add: Enter / Remove: number")
  if action~="" then
   assert(c.desks[tonumber(action)],"Unknown number")
   table.remove(c.desks,tonumber(action))
  else
-  local d={name=ask("Station name (ASCII)"),pc=tonumber(ask("Terminal PC ID"))}
+  local d={name=ask("Station name (ASCII)"),pcs={}}
+  for v in ask("Terminal IDs (comma / blank)"):gmatch("[^,%s]+") do d.pcs[#d.pcs+1]=assert(tonumber(v),"Invalid ID") end
+  d.pc=d.pcs[1] or -1
   local ns=discover()
   local function pick(s)
    local out={}
@@ -175,7 +193,9 @@ if mode=="station" then
    return out
   end
   d.ins=pick("IN numbers (blank allowed)")
-  d.outs=pick("OUT numbers")
+  d.outs=pick("OUT numbers (blank allowed)")
+  d.auto=#d.ins>0 and ask("Auto pickup? y/N"):lower()=="y"
+  if d.auto then c.auto=true end
   table.insert(c.desks,d)
  end
  c.auto=c.auto==true;c.interval=c.interval or 4
@@ -339,11 +359,18 @@ local function move(n,slot,k,dest,count)
  if not x or key(x)~=k then return 0 end
  return call(n,"pushItems",dest,slot,math.min(count,x.count)) or 0
 end
+local function groupFor(target,station)
+ for _,d in ipairs(c.desks or {}) do
+  if not station or d.name==station then
+   for _,n in ipairs(d.outs) do if n==target then return d.outs end end
+  end
+ end
+end
 local function withdraw(k,q,src,outputs)
  local r=stock[k]
  local left=q
  if r then
-  for _,out in ipairs(outputs or {c.output}) do
+  for _,out in ipairs(outputs or groupFor(c.output) or {c.output}) do
    if peripheral.isPresent(out) then
     for _,p in ipairs(r.loc) do
      left=left-move(p[1],p[2],k,out,left)
@@ -386,10 +413,16 @@ local function validOutput(dest)
  end
  return false
 end
+local function delivery(job)
+ if not validOutput(job.target) then return nil end
+ if job.station then return groupFor(job.target,job.station) end
+ return {job.target}
+end
 local function webBatch(job)
+ local outputs=delivery(job)
  local lines=job.lines
  local invalid={id=job.id,error="Invalid cart"}
- if not c.store or not validOutput(job.target) or type(lines)~="table" or #lines<1 or #lines>16 then return invalid end
+ if not c.store or not outputs or type(lines)~="table" or #lines<1 or #lines>16 then return invalid end
  local seen={}
  for _,x in ipairs(lines) do
   if type(x)~="table" or type(x.key)~="string" or #x.key>512 or seen[x.key] or type(x.qty)~="number" or x.qty%1~=0 or x.qty<1 or x.qty>4096 then return invalid end
@@ -397,7 +430,7 @@ local function webBatch(job)
  end
  local receipt={id=job.id,done={},moved=0}
  for i,x in ipairs(lines) do
-  local n=withdraw(x.key,x.qty,"WEB",{job.target})
+  local n=withdraw(x.key,x.qty,"WEB",outputs)
   receipt.done[i]={key=x.key,moved=n}
   receipt.moved=receipt.moved+n
  end
@@ -407,7 +440,7 @@ local function sync()
  local endpoint=sessionUrl or c.url
  if not endpoint or endpoint=="" then return end
  if not http then link="HTTP OFF";return end
- local data={webCart=1,webOrders=1,bins=bins,version=2,devices=discover(true),settings={desks=c.desks or {},input=c.input or "",output=c.output or "",store=c.store or {},auto=auto,interval=c.interval or 4,revision=c.revision or 0},pc=os.getComputerID(),items={},logs=logs,missing=missing,used=used,total=total,result=result,status=status}
+ local data={multiStation=1,webCart=1,webOrders=1,bins=bins,version=2,devices=discover(true),settings={desks=c.desks or {},input=c.input or "",output=c.output or "",store=c.store or {},auto=auto,interval=c.interval or 4,revision=c.revision or 0},pc=os.getComputerID(),items={},logs=logs,missing=missing,used=used,total=total,result=result,status=status}
  for i,r in ipairs(rows) do data.items[i]={key=r.key,label=r.label,count=r.count,detail=details[r.key]} end
  local ok,h,err,fail=pcall(http.post,{url=endpoint.."/sync",body=textutils.serializeJSON(data),
   headers={["Content-Type"]="application/json",Authorization="Bearer "..(sessionKey or c.token)},timeout=4,redirect=false})
@@ -433,10 +466,10 @@ local function sync()
    scan()
   else result.error=why;status=why end
  elseif c.store and type(job.qty)=="number" and job.qty%1==0 and job.qty>=1 and job.qty<=1000000 and type(job.key)=="string" then
-  if job.kind=="web" then
-   local dest=job.target
-   if not validOutput(dest) or job.qty>4096 then result={id=job.id,error="Invalid destination"}
-   else result={id=job.id,moved=withdraw(job.key,job.qty,"WEB",{dest})} end
+  if job.kind=="web" or job.target then
+   local outputs=delivery(job)
+   if not outputs or (job.kind=="web" and job.qty>4096) then result={id=job.id,error="Invalid destination"}
+   else result={id=job.id,moved=withdraw(job.key,job.qty,job.kind=="web" and "WEB" or "PC",outputs)} end
   else result={id=job.id,moved=withdraw(job.key,job.qty,"PC")} end
   scan()
  end
@@ -476,7 +509,10 @@ local function process(req)
  if req.op=="list" then
   answer.places={}
   for i,d in ipairs(c.desks) do
-   answer.places[i]={name=d.name,pc=d.pc,ok=online(d.outs),receive=online(d.ins)}
+   local pcs=d.pcs or {d.pc}
+   local terminal=pcs[1] or -1
+   for _,id in ipairs(pcs) do if req.pc==id then terminal=id end end
+   answer.places[i]={name=d.name,pc=terminal,pcs=pcs,ok=online(d.outs),receive=online(d.ins)}
   end
   local query=type(req.q)=="string" and req.q:sub(1,48):lower() or ""
   local offset=math.max(0,math.floor(tonumber(req.offset) or 0))
@@ -630,10 +666,14 @@ end
 local function refresh()
  scan()
  if auto then
-  local changed=c.input and deposit(c.input)
+  local changed,covered=false,{}
   for _,d in ipairs(c.desks or {}) do
-   for _,n in ipairs(d.ins) do if n~=c.input and deposit(n) then changed=true end end
+   for _,n in ipairs(d.ins) do
+    covered[n]=true
+    if d.auto~=false and deposit(n) then changed=true end
+   end
   end
+  if c.input and not covered[c.input] and deposit(c.input) then changed=true end
   if changed then scan() end
  end
  local ok,err=pcall(sync)
@@ -674,9 +714,9 @@ while true do
   elseif y==h-1 then
    if x<=6 then page=page-1 elseif x<=12 then page=page+1 elseif x<=23 then scan()
    elseif x<=35 then
-    if hasInput(c) then
+    if pickupEnabled(c) or auto then
      auto=not auto;c.auto=auto;c.revision=(c.revision or 0)+1;save(cfg,c)
-    else status="No input. Run logi setup to add one." end
+    else status="Enable auto pickup in station settings." end
    elseif x<=43 then break end
   end
  elseif e=="char" or e=="paste" then
