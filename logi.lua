@@ -1,4 +1,4 @@
--- Logigistics 3.1 | Surfinactant/Logigistics
+-- Logigistics 3.2 | Surfinactant/Logigistics
 local mode=...
 local sessionUrl,sessionKey=quickUrl,quickToken
 local cfg="/logi.cfg"
@@ -378,11 +378,36 @@ local function deposit(input)
  return changed,moved,requested
 end
 local result={}
+local function validOutput(dest)
+ if type(dest)~="string" then return false end
+ if dest==c.output then return true end
+ for _,d in ipairs(c.desks or {}) do
+  for _,n in ipairs(d.outs) do if n==dest then return true end end
+ end
+ return false
+end
+local function webBatch(job)
+ local lines=job.lines
+ local invalid={id=job.id,error="Invalid cart"}
+ if not c.store or not validOutput(job.target) or type(lines)~="table" or #lines<1 or #lines>16 then return invalid end
+ local seen={}
+ for _,x in ipairs(lines) do
+  if type(x)~="table" or type(x.key)~="string" or #x.key>512 or seen[x.key] or type(x.qty)~="number" or x.qty%1~=0 or x.qty<1 or x.qty>4096 then return invalid end
+  seen[x.key]=true
+ end
+ local receipt={id=job.id,done={},moved=0}
+ for i,x in ipairs(lines) do
+  local n=withdraw(x.key,x.qty,"WEB",{job.target})
+  receipt.done[i]={key=x.key,moved=n}
+  receipt.moved=receipt.moved+n
+ end
+ return receipt
+end
 local function sync()
  local endpoint=sessionUrl or c.url
  if not endpoint or endpoint=="" then return end
  if not http then link="HTTP OFF";return end
- local data={webOrders=1,bins=bins,version=2,devices=discover(true),settings={desks=c.desks or {},input=c.input or "",output=c.output or "",store=c.store or {},auto=auto,interval=c.interval or 4,revision=c.revision or 0},pc=os.getComputerID(),items={},logs=logs,missing=missing,used=used,total=total,result=result,status=status}
+ local data={webCart=1,webOrders=1,bins=bins,version=2,devices=discover(true),settings={desks=c.desks or {},input=c.input or "",output=c.output or "",store=c.store or {},auto=auto,interval=c.interval or 4,revision=c.revision or 0},pc=os.getComputerID(),items={},logs=logs,missing=missing,used=used,total=total,result=result,status=status}
  for i,r in ipairs(rows) do data.items[i]={key=r.key,label=r.label,count=r.count,detail=details[r.key]} end
  local ok,h,err,fail=pcall(http.post,{url=endpoint.."/sync",body=textutils.serializeJSON(data),
   headers={["Content-Type"]="application/json",Authorization="Bearer "..(sessionKey or c.token)},timeout=4,redirect=false})
@@ -395,6 +420,10 @@ local function sync()
  if not job or not job.id or job.id==result.id then return end
  if job.revision and job.revision~=(c.revision or 0) then
   result={id=job.id,error="Settings changed"}
+ elseif job.kind=="webBatch" then
+  result={id=job.id}
+  result=webBatch(job)
+  scan()
  elseif job.kind=="config" then
   local saved,why=apply(job.settings)
   result={id=job.id}
@@ -406,15 +435,12 @@ local function sync()
  elseif c.store and type(job.qty)=="number" and job.qty%1==0 and job.qty>=1 and job.qty<=1000000 and type(job.key)=="string" then
   if job.kind=="web" then
    local dest=job.target
-   local allowed=dest==c.output
-   for _,d in ipairs(c.desks or {}) do
-    for _,n in ipairs(d.outs) do if n==dest then allowed=true end end
-   end
-   if not allowed or type(dest)~="string" or job.qty>4096 then result={id=job.id,error="Invalid destination"}
+   if not validOutput(dest) or job.qty>4096 then result={id=job.id,error="Invalid destination"}
    else result={id=job.id,moved=withdraw(job.key,job.qty,"WEB",{dest})} end
   else result={id=job.id,moved=withdraw(job.key,job.qty,"PC")} end
   scan()
  end
+ if job.kind=="webBatch" then return true end
 end
 if mode=="watch" then
  local url=ask("HTTPS base URL"):gsub("/+$","")
@@ -611,6 +637,7 @@ local function refresh()
   if changed then scan() end
  end
  local ok,err=pcall(sync)
+ if ok and err==true then ok,err=pcall(sync) end
  if not ok then link="GUI ERR";status=tostring(err) end
 end
 assert(w>=45 and h>=10,"Use Advanced Computer")
