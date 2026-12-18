@@ -1,5 +1,5 @@
 -- Logigistics 3.0 public terminal. No HTTP or file access needed after installation.
--- UI 3.1, retains the 3.0 installer marker.
+-- UI 3.3, retains the 3.0 installer marker.
 local id=os.getComputerID()
 local mobile=pocket~=nil
 local ko=true
@@ -108,11 +108,17 @@ local function columns()return w>=48 and 2 or 1 end
 local function capacity()
  return (h-7)*columns()
 end
+local function member(d,n)
+ if not n then return false end
+ if d.pc==n then return true end
+ for _,pc in ipairs(d.pcs or {}) do if pc==n then return true end end
+ return false
+end
 local function badge(role)
  local best,range
  for n,b in pairs(beacons) do
   local valid=not role
-  if role then for _,d in ipairs(places) do if d.pc==n and d[role] then valid=true;break end end end
+  if role then for _,d in ipairs(places) do if member(d,n) and d[role] then valid=true;break end end end
   if valid and now()-b.when<12000 and (not range or b.dist<range) then best,range=n,b.dist end
  end
  return best,range
@@ -125,7 +131,7 @@ local function destination()
  for _,d in ipairs(places) do
   if d.ok then
    first=first or d.name;count=count+1
-   if d.pc==n then chosen=d.name;return end
+   if member(d,n) then chosen=d.name;return end
   end
  end
  chosen=not mobile and count==1 and first or nil
@@ -200,7 +206,7 @@ local function received(m)
   hub=m.hub;version=m.version;places=m.places;home=nil
   local known=false
   for _,d in ipairs(places) do
-   if d.pc==id then home=d.name end
+   if member(d,id) then home=d.name end
    if d.name==chosen then known=true end
   end
   if not known then chosen=nil;manual=false end
@@ -315,7 +321,7 @@ local function paint()
    if mobile and not manual then
     local near=badge("receive")
     if near and #cart>0 then near=nil end
-    for _,d in ipairs(places) do if d.pc==near then chosen=d.name;break end end
+    for _,d in ipairs(places) do if member(d,near) then chosen=d.name;break end end
    end
    if chosen then openView("collect") else pickDest() end
   end,function()openView("cart")end)
@@ -354,9 +360,12 @@ local function paint()
    if not r then break end
    local desc
    if dest then
-    local b=beacons[r.pc]
+    local b
+    for pc,v in pairs(beacons) do
+     if member(r,pc) and now()-v.when<12000 and (not b or v.dist<b.dist) then b=v end
+    end
     local distance=b and now()-b.when<12000 and math.ceil(b.dist).."m" or ""
-    desc=(chosen==r.name and "> " or "  ")..r.name.." "..(r.ok and distance or "OFF")
+    desc=(chosen==r.name and "> " or "  ")..r.name.." "..(r.ok and distance or r.receive and "IN" or "OFF")
    elseif result then desc=trim(r.label,w-12).." "..r.moved.."/"..r.qty
    else desc=marquee(title(r),w-10).." x"..r.qty end
    local y=i+2
@@ -371,7 +380,7 @@ local function paint()
   end
   if #list==0 then center(1,6,w,result and notice or "Empty","8") end
   pager(subpage,pages,function(n)subpage=n end,view=="cart" and notice~="" and notice or nil)
-  if dest then split("Back","Nearest",shop,function()manual=false;chosen=nil;local n=badge("ok");for _,d in ipairs(places) do if d.pc==n and d.ok then chosen=d.name end end;shop()end)
+  if dest then split("Back","Nearest",shop,function()manual=false;chosen=nil;local n=badge("ok");for _,d in ipairs(places) do if member(d,n) and d.ok then chosen=d.name end end;shop()end)
   elseif result then split("Back","Cart",function()notice="";shop()end,function()notice="";openView("cart") end)
   else split("Back",chosen and "Order" or "Place",shop,function()if chosen then order("order") else pickDest() end end) end
  end
