@@ -42,93 +42,6 @@ local words={
  ["Back"]="oKKAcNvKMMfVEEHA////AAAAAAAoDfN8DPs+DPM8VFM8AAAA",
  ["Add"]="AgIA84MA+Hsq8tMAUwMAAAAAIAgC8AeA8eBAAAAAV1VVAQAA",
  ["Save"]="AIKAAOPA6BvqQLPAAMPAAAAAIgCAsegvcl8wET1w//TfAAAA",
- ["iron_ingot"]="IgCAueM/ctMzETMz//8zAAAAIAgC8g6D8gwBUVxA////AAAA",
- ["gold_ingot"]="AoAAD881D88wD88wV9UVAAAAIAgC8g6D8gwBUVxA////AAAA",
- ["copper_ingot"]="AgCADwDADwrqDwDAV1DAAAAAIoqAM8wAs+wAAAQA////AAAACIKADOPA7BvqTLPADMPAAAAAIAgC8g6D8gwBUVxA////AAAA",
- ["netherite_ingot"]="oqqAAIwAqu6KqqqqAAAAoqqAMAwAEowAq+qqAAAAIoqAM8wAUFwA/99fAQAAgqqAcAwAQVVAqqqqAAAAqqKsXPP8DPP8DFN8AAAECIKADGPAXCfVDMPAAAAAoAgC8Q1D0+wAqq6qAAAA",
- ["coal"]="AgCAoewAUlwAwTxA//3/AAAAoqCAMPT9MNDwAABwVdVwAEAA",
- ["charcoal"]="AACAXDzADvzADHzAVBTVAAAAoqCAMPT9MNDwAABwVdVwAEAA",
- ["diamond"]="oqqAMAwAEAwA999/AQAAgqqAcAwAQVVAqqqqAAAAg+rAsAwBQVFA999fAQAAqCjqHPD1DfDw/HDwAABAqqCsXVD8DAD8DAD8AAAE",
- ["emerald"]="g+qAcAwAQ9VA+++PqqqqAAAAoqqA8AwAU9VA+++PqqqqAAAAKqAAPzM3/zMzAQMz1XVRABAAAAAoXVD8DAD8DAD8BAB8AAAA",
- ["redstone"]="IoqAs8wAUdwA///PqqqqAAAAAAAoXVD8DAD8DAD8BAB8AAAAAACoA4B8qHA8AtA8AQD8AAAAAAKA3tf1z8Pwz8PwRUPQAAAA",
- ["lapis_lazuli"]="ogCA+egv818wEb9w//TfAAAAAoAAD881D88wD88wV9UVAAAAAgCAoewAUlwAwTxA//3/AAAA",
- ["quartz"]="AgCAoewAUlwAwTxA//3/AAAAoqAAOwyvs6cww8s4//THAAAA",
- ["amethyst_shard"]="oA4A8/HAUA0A999fAQAAAIKAgHPA1CfVANPAAAAAIgCA8fwlMS8wqrSeAAAACACsL6B8XtU9DQD8AAAEIgDAMa8AUB8A//3/ABAA",
- ["raw_iron"]="IgCAueM/ctMzETMz//8zAAAAgiCAet71t+XwQRNw///wAAAAAgCAoewAUlwAwTxA//3/AAAA",
- ["raw_gold"]="AoAAD881D88wD88wV9UVAAAAgiCAet71t+XwQRNw///wAAAAAgCAoewAUlwAwTxA//3/AAAA",
- ["raw_copper"]="AgCADwDADwrqDwDAV1DAAAAAIoqAM8wAs+wAAAQA////AAAAgiCAet71t+XwQRNw///wAAAAAgCAoewAUlwAwTxA//3/AAAA",
- ["iron_ore"]="IgCAueM/ctMzETMz//8zAAAAIACAM6ztsq7wURx4VfVFABAAAgCAoewAUlwAwTxA//3/AAAA",
- ["gold_ore"]="AoAAD881D88wD88wV9UVAAAAIACAM6ztsq7wURx4VfVFABAAAgCAoewAUlwAwTxA//3/AAAA",
- ["apple"]="AAoAoqHAAUtAAAQAV1VVAQAAIAgCMg6BsqyAQVwAV1VVAQAA",
- ["golden_apple"]="IKIA+1un96/xEEzzVfFFAEAAAoAAD881D88wD88wV9UVAAAAAAoAoqHAAUtAAAQAV1VVAQAAIAgCMg6BsqyAQVwAV1VVAQAA",
- ["carrot"]="oqAAMwwtMwcwAQ84VXRFABAAAwAADwQ1DwAwDwAwV1AwAAAA",
- ["potato"]="IACAM451sH8wAA8wVXVVABAAoAgC8qXA8UtAEAQAV1VVAQAA",
- ["bread"]="oqCAo7xt036w091wVfTXABAA",
- ["wheat"]="oqAAM0M/s6MzAAMz//9xAAAA",
- ["wheat_seeds"]="oqAAM0M/s6MzAAMz//9xAAAAAA4AUVvAoqeAAA1A////AAAAgqAAcwD4s6pHAFQNVfF0ABAA",
- ["sugar_cane"]="AAoAoqHAAUtAAAQAV1VVAQAAoqCAMTztMzzwAQwwVXRFABAAAIKAAOPA6BvqQLPAAMPAAAAAAIKAAOPA6BvqQLPAAMPAAAAA",
- ["sugar"]="AgAAoWM/UtMzwQMz//9zAAAAoqCAMTztMzzwAQwwVXRFABAA",
- ["egg"]="oqAAM8M3M8MzAEMz1XVRABAAIgCAM4N3sHPzAAPz9dVRAEAA",
- ["milk_bucket"]="oCOAHtPADceV1HPAAAAAoCOAHt9/Dcsq1HfVAAEAovACMwx1UV8w9/TXQEAAqiDKHj71D33wDjTfAAAAgqqAcAwAQVVAqqqqAAAA",
- ["water_bucket"]="AgAAXzM3DzOzDzMzVxUxAAAAgqAAMwyts68wAB0419RFQAAAAgCAXTztD7/wDT34BhTFAAAAgqKAcA0C0q6AAUBA////AAAA",
- ["lava_bucket"]="oADKH/z1Dv3w9VTfAABAovAAMwz1UV8w//3/ABAAovACMwx1UV8w9/TXQEAAqiDKHj71D33wDjTfAAAAgqqAcAwAQVVAqqqqAAAA",
- ["bucket"]="gqAAMwyts68wAB0419RFQAAAAgCAXTztD7/wDT34BhTFAAAAgqKAcA0C0q6AAUBA////AAAA",
- ["stone"]="AwAAXzM3D7MzDzMzBxUxAAAA",
- ["cobblestone"]="CACoDwB8vXo+H1A8DQD8AAAAgqAAMwyAs64AAB8A19VVQAAAAwAAXzM3D7MzDzMzBxUxAAAA",
- ["sand"]="AAAoXVD8DAr+DAD8VVB8AAAAIoqAs8wAUVwAV9VFq+qqAAAA",
- ["gravel"]="oAgC8qXA8UtAEAQAV1VVAQAAKgAAPYP3vFPzAAPz1XVRABAA",
- ["clay"]="IgCAsew/cl0wET5w//3/AAAAAAAoXfP8DPv+DPP8BFF8AAAA",
- ["dirt"]="IACIsv/3+w3x86/AMFXVAAAA",
- ["glass"]="gAKAeNtqD8MALcsqUFPAAAAAIoqAM8wAs+wAAAQA////AAAA",
- ["obsidian"]="IAIAsnMD+zPD87NDMFMVAAAAAKAoeVr+HAP8PAv+UfA8AAAAAgCAoewAUlwAwTxA//3/AAAA",
- ["sandstone"]="AAoAoqHAAUtAAAQAV1VVAQAAgqAAcwy1s65wAF8wVXVVABAA",
- ["brick"]="oqCAQzzAo7zAw8wA//3/AAAAAwAAXzM3D7MzDzMzBxUxAAAA",
- ["oak_log"]="ogDA+fw1UQxw//X/ABAAoqqAAAwAAAwA999fAQAAqKOAXNPADMfV/PPAAAAAoiDKO97103Jwqq+wAAAAqCjAHLzADXzA/Dz/AABA",
- ["oak_planks"]="ogDA+fw1UQxw//X/ABAAoqqAAAwAAAwA999fAQAAqKOAXNPADMfV/PPAAAAAoqDAcVT1UVDw///wAEAAoA4A8/HAUA0A999fAQAA",
- ["spruce_log"]="oAgC8gWAUVAA99/fAQAAqCjqHPD1DPXw/HDwAABAoqqAAMwAUVVAqqqqAAAAoiDKO97103Jwqq+wAAAAqCjAHLzADXzA/Dz/AABA",
- ["birch_log"]="oA4A8/HAUA0A999fAQAAIgDA8fwAEQxA//T/ABAAoqqAAAwAAAwA999fAQAAqKOAXNPADMfV/PPAAAAAoiDKO97103Jwqq+wAAAAqCjAHLzADXzA/Dz/AABA",
- ["stick"]="oqAAMwwAs6wAAA8AVXVVABAAoqqA8AwAUAwAV9VFq6qqAAAAIAgC8AeAs6BAAAAA////AAAA",
- ["torch"]="IKIA+xP4cduO//fNqvq0AAAAAwAAdzM3MzOzMzMzVxURAAAA",
- ["paper"]="CCCADnzl/5/wXz34DHTFAAAAgqKAcA0C0q6AAUBA////AAAA",
- ["book"]="ogCA+ewAU0yA9/zAqvy/AAAA",
- ["rail"]="IoqAs8wAUdwA///PqqqqAAAAoKAAO0M/saMzQBMz//8xAAAA",
- ["chest"]="AgCAoewtAl8wAQ04VXRFABAAoAgC8qXA8UtAEAQAV1VVAQAA",
- ["barrel"]="AADA3Nj1zszwzMzwREDFAAAA",
- ["hopper"]="gAAww4tw+Mw+0s40wQFwAAAQoAwA8V1A8//AEoQA////AAAA",
- ["crafting_table"]="oAoA8+HAcI1A///PqqqqAAAAIgCAsewAM1yAEAxAVXVVABAAoqqA8AwAUAwAV9VFq6qqAAAA",
- ["furnace"]="oogDuXrDdr3DUQwBV1VVAQAAAAAoDfN8DPs+DPM8VFM8AAAA",
- ["ender_pearl"]="gvAAcAzvUfBwuvvwqqqwAAAAoqqAcAwAMIwAA8QA////AAAAIACAs6x/c1CwEABw///wAAAACIKADOPA7BvqTLPADMPAAAAA",
- ["blaze_rod"]="qyIqdzM3MzMz/z8xAQAAIoqA8+wAqu6KqqqqAAAAgqqAcAwAQVVAqqqqAAAACAKsD4B8XtA8DQL8AAAEoqAAMwwAUV4A//3/ABAAoqqA8AwAqq6Kq6qqAAAA",
- ["slime_ball"]="AyAAgzM3ewMzwyMzAzURAAAAIoqAM8wAsewAAAQAV1VVAQAAgqAAMwy/s64wAF8w//3/AAAAAgAAdzM3M7MzMzMzVxURAAAA",
- ["gunpowder"]="oogDuXrDdr3DUQwBV1VVAQAAgqAAMwyAs64AAB8A19VVQAAA",
- ["bone"]="oqqAo+6A091Aw+eAqvv/AAAA",
- ["string"]="AgAAqWM/UtMzAQMz//9xAAAA",
- ["leather"]="IAgC8AeA8eBAAAAAV1VVAQAACoCAD3zA/x7ATzzAD1TVAAAA",
- ["feather"]="IACAMwB4sXoHAAUJ//P0AAAAoqAAMzM/NzMzATMz//9zAAAA",
- ["arrow"]="oogDuXrDdr3DUQwBV1VVAQAAAgAAqGM3QtMzAQMz1XVRABAA",
- ["bow"]="IKCA+t339ezzEBxzVXVRABAA",
- ["shield"]="oqCAQzzt475wAA04VXRFABAAoq6A8V1AUV1A9//Pq+qqAAAA",
- ["iron_sword"]="IgCAueM/ctMzETMz//8zAAAAIACAM45/sH8wAD8w//3/AAAA",
- ["iron_pickaxe"]="IgCAueM/ctMzETMz//8zAAAAAgCADwwAD/wADwwAVxSVAAAAIADAM0jv8zxw//3wqvSfAAAAgqKAcA0C0q6AAUBA////AAAA",
- ["diamond_pickaxe"]="oqqAMAwAEAwA999/AQAAgqqAcAwAQVVAqqqqAAAAg+rAsAwBQVFA999fAQAACwgADywAD1wA/zy/AAAAIgDAM2z1+76wqvSeAAAAgqqAcAwAQVVAqqqqAAAA",
- ["iron_block"]="IgCAueM/ctMzETMz//8zAAAAAwAAdzM3MzMzMzMzVxURAAAAAAKAzN/Azs/AzM/AVEfVAAAA",
- ["gold_block"]="AoAAD881D88wD88wV9UVAAAAAwAAdzM3MzMzMzMzVxURAAAAAAKAzN/Azs/AzM/AVEfVAAAA",
- ["diamond_block"]="oqqAMAwAEAwA999/AQAAgqqAcAwAQVVAqqqqAAAAg+rAsAwBQVFA999fAQAAqyIqdzM3MzMz/z8xAQAACKqAzN/Azc/A/MfvAAAA",
- ["redstone_block"]="IoqA8+wAqu6KqqqqAAAAqqCsXVD8DAD8DAD8AAAEAAC8A6B8VrA8AQD8AAAAqKOq3tP1z8PwTUPwAAAAqyIqdzM3MzMz/z8xAQAACKqAzN/Azc/A/MfvAAAA",
- ["iron_nugget"]="IgCAueM/ctMzETMz//8zAAAACACoDwB8vXo+H1A8DQD8AAAAIACAM48AsH8AAA8AVXVVABAA",
- ["gold_nugget"]="AoAAD881D88wD88wV9UVAAAACACoDwB8vXo+H1A8DQD8AAAAIACAM48AsH8AAA8AVXVVABAA",
- ["honey_bottle"]="CMAADOP3VtPzDMPzVNVxAAAAoqCAQzjvo75ww88w//TfAAAA",
- ["cooked_beef"]="AACoA4B8qHA8AtA8AQD8AAAAoqqA80wAU4wA8//PqqqqAAAAgqKAcA0C0q6AAUBA////AAAAAAAsD8A8D8A8DcA8VVV8AAAA",
- ["beef"]="AACoA4B8qHo+AtA8AQD8AAAACAAsDAA8Dw//DAA8VVF8AAAAIAgC8AeAs6BAAAAA////AAAA",
- ["rotten_flesh"]="AoAAUtwAoa4AA2wA//3/AAAAgADAeLT1DMDwLODwUBDQAAAAAgAAqGM3QtMzAQMz1XVRABAAIgCAsew/cl0wET5w//3/AAAA",
- ["netherrack"]="oqqAAAwAAMwA8//PqqqqAAAAoqqAcAwAMIwAA8QA////AAAAIqCAMPzAUFzAVf1Aqv6/AAAA",
- ["cobbled_deepslate"]="AgCAqe4/Ut8wAQ8w//3/AAAAAIDAMMj1+HzwcNzwEMDFAAAAgqAAcwy1s65wAF8wVXVVABAA",
- ["andesite"]="gqAAcQT906BwAFAwVdVwAEAAAACAoaR9A1CwAABwVdVwAEAAgqAAcwy1s65wAF8wVXVVABAA",
- ["diorite"]="AgCAoew/Qt0wwT4w//3/AAAAAAKAzN/Azs/AzM/AVEfVAAAAgqAAcwy1s65wAF8wVXVVABAA",
- ["granite"]="oogDuXrDdr3DUQwBV1VVAQAAIACAM45tsHcwAAs4VXRFABAAgqAAcwy1s65wAF8wVXVVABAA",
- ["snowball"]="AACAVDT1ADrwADDwABDQAAAAoqCAMwjvMy7wAT0w//TfAAAAgqKAcA0C0q6AAUBA////AAAA",
- ["bone_meal"]="oqCA47D403iG89RL/+O0AAAAIAgC8AeA8eBAAAAAV1VVAQAAAAMAz3MAzzsqzzMAVQMAAAAA",
- ["white_wool"]="wgKA6c0A0s6AQABAV1VVAQAAgqAAcQT9k6BwAFAw13VwQQAAgqAAMwyts68wAB0419RFQAAAoqAAMzM/NzMzATMz//9zAAAA",
 }
 local w,h=term.getSize()
 local mono=not term.isColor()
@@ -191,8 +104,9 @@ local view,query,page,total,items,places="shop","",1,0,{},{}
 local chosen,home,manual,version,hub,focus,qty
 local cart,receipt,notice={},{},"Connecting..."
 local pending,searchId,searchAt,timeout,beacons,refresh=nil,nil,0,0,{},0
+local function columns()return w>=48 and 2 or 1 end
 local function capacity()
- return h-7
+ return (h-7)*columns()
 end
 local function badge(role)
  local best,range
@@ -325,9 +239,18 @@ local function trim(s,n)
  if #s<=n then return s end
  return s:sub(1,n-1).."~"
 end
+local scrolling=false
+local scrollStart=now()
 local function count(n)
- if n>999999 then return math.floor(n/100000)/10 .."M" end
- return tostring(n)
+ local s=tostring(n):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
+ return s
+end
+local function marquee(s,width)
+ if #s<=width then return s end
+ scrolling=true
+ local t=math.floor((now()-scrollStart)/320)%(#s-width+10)
+ local offset=math.max(0,math.min(t-5,#s-width))
+ return s:sub(offset+1,offset+width)
 end
 local function title(r)
  return (r.key:find("#",1,true) and "@"..r.key:sub(-5).." " or "")..r.label
@@ -351,6 +274,7 @@ local function detail(r)
 end
 local cursor
 local function paint()
+ scrolling=false
  start()
  button(1,1,w-10,1,trim(chosen or (mobile and "Pick location" or "PC #"..id),w-10),pickDest,"1","f")
  button(w-9,1,4,1,ko and "EN" or "KO",function()ko=not ko end)
@@ -364,17 +288,25 @@ local function paint()
  if view=="shop" then
   button(1,2,w-4,1,query=="" and "Type to search" or trim(query.."_",w-4),function()query="";newPage(1)end,"7")
   button(w-3,2,4,1,"CLR",function()query="";newPage(1)end,"b")
+  local cols=columns()
+  local span=math.floor((w-cols+1)/cols)
   for i,r in ipairs(items) do
+   local col=(i-1)%cols
+   local x=1+col*(span+1)
+   local y=3+math.floor((i-1)/cols)
    local inCart=index(r.key)
-   local bg=inCart and "b" or (i%2==1 and "7" or "f")
-   local y=i+2
-   rect(1,y,w,1,bg)
+   local bg=inCart and "b" or (y%2==1 and "7" or "f")
    local amount=count(r.count)
-   local mark=inCart and ("+"..cart[inCart].qty.." ") or "  "
-   put(1,y,mark,"5",bg)
-   put(1+#mark,y,trim(title(r),w-#amount-#mark-1),"0",bg)
-   put(w-#amount+1,y,amount,"4",bg)
-   touch(1,y,w,1,function()detail(r)end)
+   local mark=inCart and ("+"..cart[inCart].qty.." ") or ""
+   local free=span-#amount-#mark
+   local name=marquee((r.key:find("#",1,true) and "* " or "")..r.label,math.max(1,free-2))
+   local dots=(" ."):rep(span):sub(1,math.max(0,free-#name-1)).." "
+   rect(x,y,span,1,bg)
+   put(x,y,mark,"5",bg)
+   put(x+#mark,y,name,"0",bg)
+   put(x+#mark+#name,y,dots,"8",bg)
+   put(x+span-#amount,y,amount,"4",bg)
+   touch(x,y,span,1,function()detail(r)end)
   end
   if #items==0 then center(1,math.floor(h/2),w,notice~="" and notice or (searchId and "..." or "No items"),"8") end
   local last=math.max(1,math.ceil(total/math.min(48,capacity())))
@@ -388,10 +320,11 @@ local function paint()
    if chosen then openView("collect") else pickDest() end
   end,function()openView("cart")end)
  elseif view=="item" then
-  center(1,3,w,trim(title(focus),w),"4")
+  center(1,3,w,marquee(focus.label,w),"4")
   center(1,4,w,trim(focus.key,w),"8")
-  local base=focus.key:match(":(.-)#") or focus.key:match(":(.+)") or focus.key
-  if ko and words[base] then text(1,5,w,base,"0","f") else center(1,6,w,trim(base,w),"0") end
+  local hash=focus.key:match("#(.+)")
+  if hash then center(1,6,w,"NBT "..hash:sub(1,12),"8") end
+  if index(focus.key) then center(1,7,w,"Cart  "..cart[index(focus.key)].qty,"4") end
   center(1,9,w,notice~="" and notice or ("Stock  "..focus.count),"5")
   local y=h-6
   button(1,y,5,1,"-",function()qty=tostring(math.max(1,(tonumber(qty) or 1)-1))end)
@@ -425,7 +358,7 @@ local function paint()
     local distance=b and now()-b.when<12000 and math.ceil(b.dist).."m" or ""
     desc=(chosen==r.name and "> " or "  ")..r.name.." "..(r.ok and distance or "OFF")
    elseif result then desc=trim(r.label,w-12).." "..r.moved.."/"..r.qty
-   else desc=trim(title(r),w-10).." x"..r.qty end
+   else desc=marquee(title(r),w-10).." x"..r.qty end
    local y=i+2
    button(1,y,w,1,desc,function()
     if dest then chosen=r.name;manual=true;shop()
@@ -454,7 +387,7 @@ local function run()
  discover()
  if mobile then tx(radio,47202,{v="LG3",op="ping"}) end
  request();paint()
- local timer=os.startTimer(.4)
+ local timer=os.startTimer(.32)
  local nextPing=now()+4000
  local debounce
  while view~="quit" do
@@ -463,7 +396,7 @@ local function run()
   if ev=="modem_message" then local ok,v=pcall(net,a,b,m,dist);dirty=ok and v
   elseif ev=="peripheral" or ev=="peripheral_detach" then discover();request()
   elseif ev=="timer" and a==timer then
-   dirty=false
+   dirty=scrolling and not pending
    local t=now()
    if mobile and t>=nextPing then
     for n,v in pairs(beacons) do if t-v.when>12000 then beacons[n]=nil end end
@@ -479,7 +412,7 @@ local function run()
     end
     request()
    end
-   timer=os.startTimer(.4)
+   timer=os.startTimer(.32)
   elseif pending then dirty=false
   elseif ev=="term_resize" then
    w,h=term.getSize();old={};newPage(1)
@@ -499,6 +432,7 @@ local function run()
     page=1;items={};searchId=nil;notice="";debounce=now()+120
    elseif view=="item" then qty=ev=="key" and qty:sub(1,-2) or (qty..a:gsub("%D","")):sub(1,4) end
   else dirty=false end
+  if ev=="mouse_click" or ev=="mouse_scroll" or ev=="char" or ev=="paste" or ev=="key" then scrollStart=now() end
   if dirty and view~="quit" then paint() end
  end
 end
