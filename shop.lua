@@ -1,4 +1,5 @@
 -- Logigistics 3.0 public terminal. No HTTP or file access needed after installation.
+-- UI 3.1, retains the 3.0 installer marker.
 local id=os.getComputerID()
 local mobile=pocket~=nil
 local ko=true
@@ -186,65 +187,12 @@ local function button(x,y,a,b,s,f,bg,fg)
  if b>=4 then text(x,y,a,s,fg,bg) else center(x,y+math.floor((b-1)/2),a,s,fg,bg) end
  touch(x,y,a,b,f)
 end
--- Original 12x9 storage pictograms. Each 2x3 character block uses two colours.
-local sprites={
- ingot={"....aaaaaa..","...a000000a.","..a0000000ab",".a0000000abb","a0000000abbb","aaaaaaaabbb.","bbbbbbbbbb..","bbbbbbbbb...","............"},
- gem={"....aaaa....","..aa0000aa..",".a00000000a.","a000aaaa000a","baaa0000aaab",".bba0000abb.","..bba00abb..","....baab....",".....bb....."},
- lump={".....aaa....","...aa00aaa..","..a00aaaaab.",".a00aaaaaabb","aaaaaaaaabbb","baaaaaaabbbb","bbaaabbbbb..",".bbbbbbb....","............"},
- log={"..aaaaaaaa..",".a00000000a.","a00aaaaaa00a","a0000000000a","baaaaaaaaabb","baaabaaabaab","baaabaaabaab",".bbabbabbbb.","...bbbbbb..."},
- block={".....aa.....","...aaaaaa...",".aaaaaaaaaa.","aaaaaabbbbbb","aaaaaabbbbbb","aaaaaabbbbbb",".aaaaabbbbb.","...aaabbb...",".....ab....."},
- sword={".........0aa","........0aab",".......0aab.","......0aab..","..b..0aab...","...b0aab....","....bbb.....","..bb..bb....",".bb........."},
- pick={"....aaaaaa..","...a000000a.",".......abbab","......bb..ab",".....bb....b","....bb......","...bb.......","..bb........",".bb........."},
- fruit={".....b.aa...","......ba....","..aaaaaaaa..",".a00aaaaaab.","a00aaaaaaabb","aaaaaaaaabbb",".aaaaaaabbb.","..baaabbbb..","...bb..bb..."},
- dust={".....a......","..a....a....",".....aa.....","....a00a.a..","...aa0aaa...","..a00aaaab..",".a00aaaaabb.","aaaaaaaabbbb","..bbbbbbbb.."},
- paper={"...00000000.","..000000000.","..00bbbb00..","..00000000..",".00bbbb00...",".00000000...",".00bbb00....","00000000....","bbbbbbbb...."},
- plant={"....a..a....","..aaa..aaa..","...aa..aa...",".a...aa...a.",".aaa.aa.aaa.","..aaaaaabb..",".....bb.....",".....bb.....",".....bb....."},
- ball={"....aaaa....","..aa000aaa..",".a000aaaaab.","a00aaaaaaabb","aaaaaaaaabbb","aaaaaaaabbbb",".baaaaabbbb.","..bbbbbbbb..","....bbbb...."}
-}
-local palette={{"diamond","39"},{"emerald","5d"},{"iron","08"},{"gold","41"},{"copper","1c"},{"netherite","7f"},{"coal","7f"},{"redstone","ec"},{"lapis","b9"},{"amethyst","a2"},{"quartz","08"},{"obsidian","ab"},{"ender","93"},{"slime","5d"},{"wheat","41"},{"apple","ec"},{"carrot","1c"},{"potato","4c"},{"stone","87"},{"dirt","c1"},{"oak","1c"},{"sand","48"},{"glass","39"},{"gravel","87"},{"leaves","5d"},{"grass","5d"},{"bone","08"},{"clay","38"},{"brick","ec"},{"blaze","41"},{"wool","08"},{"string","08"},{"torch","41"}}
-local function icon(x,y,k,bg)
- local name=k:match(":(.-)#") or k:match(":(.*)") or k
- local shape="block"
- for _,p in ipairs({{"ingot","ingot"},{"pickaxe","pick"},{"axe","pick"},{"sword","sword"},{"shovel","sword"},{"log","log"},{"stem","log"},{"block","block"},{"ore","block"},{"diamond","gem"},{"emerald","gem"},{"redstone","dust"},{"powder","dust"},{"dust","dust"},{"coal","lump"},{"raw_","lump"},{"apple","fruit"},{"potato","fruit"},{"carrot","fruit"},{"paper","paper"},{"book","paper"},{"sapling","plant"},{"wheat","plant"},{"seeds","plant"},{"ball","ball"},{"pearl","ball"},{"egg","ball"}}) do
-  if name:find(p[1],1,true) then shape=p[2];break end
- end
- local colors="83"
- for _,p in ipairs(palette) do if name:find(p[1],1,true) then colors=p[2];break end end
- local spr=sprites[shape]
- for i=0,5 do for j=0,2 do
-  local px,hasblank={},false
-  for n=0,5 do
-   local q=2*i+n%2+1
-   local ch=spr[j*3+math.floor(n/2)+1]:sub(q,q)
-   if ch=="." then hasblank=true end
-   px[n]=ch
-  end
-  local bits,bright,dim=0,false,false
-  for n=0,5 do
-   local ch=px[n]
-   if ch=="0" then bright=true elseif ch=="b" then dim=true end
-   if (hasblank and ch~=".") or (not hasblank and ch~="b") then bits=bits+2^n end
-  end
-  local a,b=colors:sub(1,1),colors:sub(2,2)
-  if mono then
-   mask(x+i,y+j,bits,"0","f")
-  elseif not hasblank and bright and not dim then
-   bits=0
-   for n=0,5 do if px[n]=="0" then bits=bits+2^n end end
-   mask(x+i,y+j,bits,"0",a)
-  else
-   mask(x+i,y+j,bits,hasblank and dim and b or a,hasblank and bg or b)
-  end
- end end
-end
-
 local view,query,page,total,items,places="shop","",1,0,{},{}
 local chosen,home,manual,version,hub,focus,qty
 local cart,receipt,notice={},{},"Connecting..."
 local pending,searchId,searchAt,timeout,beacons,refresh=nil,nil,0,0,{},0
-local listMode=false
 local function capacity()
- return listMode and h-7 or math.floor(w/8)*math.floor((h-7)/5)
+ return h-7
 end
 local function badge(role)
  local best,range
@@ -382,7 +330,7 @@ local function count(n)
  return tostring(n)
 end
 local function title(r)
- return r.label..(r.key:find("#",1,true) and " @"..r.key:sub(-5) or "")
+ return (r.key:find("#",1,true) and "@"..r.key:sub(-5).." " or "")..r.label
 end
 local function split(a,b,fn1,fn2)
  local f=math.floor(w/2)
@@ -406,7 +354,7 @@ local function paint()
  start()
  button(1,1,w-10,1,trim(chosen or (mobile and "Pick location" or "PC #"..id),w-10),pickDest,"1","f")
  button(w-9,1,4,1,ko and "EN" or "KO",function()ko=not ko end)
- button(w-5,1,3,1,listMode and "#" or "=",function()listMode=not listMode;newPage(1) end,"b")
+ button(w-5,1,3,1,"R",function()request() end,"b")
  button(w-2,1,3,1,"X",function()view="quit" end,"e")
  if pending then
   center(1,math.floor(h/2),w,"Sending to "..chosen,"4")
@@ -414,29 +362,19 @@ local function paint()
   buttons={};flush();return
  end
  if view=="shop" then
-  button(1,2,w-4,1,query=="" and "Type to search" or trim(query.."_",w-4),function()end,"7")
+  button(1,2,w-4,1,query=="" and "Type to search" or trim(query.."_",w-4),function()query="";newPage(1)end,"7")
   button(w-3,2,4,1,"CLR",function()query="";newPage(1)end,"b")
-  local cols=math.floor(w/8)
   for i,r in ipairs(items) do
    local inCart=index(r.key)
    local bg=inCart and "b" or (i%2==1 and "7" or "f")
-   if listMode then
-    local y=i+2
-    rect(1,y,w,1,bg)
-    put(1,y,trim(title(r),w-8),"0",bg)
-    put(w-#count(r.count)+1,y,count(r.count),"4",bg)
-    touch(1,y,w,1,function()detail(r)end)
-   else
-    local col=(i-1)%cols
-    local x=1+math.floor(col*w/cols)
-    local width=math.floor((col+1)*w/cols)-x+1
-    local y=3+math.floor((i-1)/cols)*5
-    rect(x,y,width-1,5,bg)
-    icon(x+math.floor((width-7)/2),y,r.key,bg)
-    center(x,y+3,width-1,trim(r.label:gsub(" Ingot",""):gsub(" ",""),width-1),"0",bg)
-    center(x,y+4,width-1,count(r.count),"4",bg)
-    touch(x,y,width,5,function()detail(r)end)
-   end
+   local y=i+2
+   rect(1,y,w,1,bg)
+   local amount=count(r.count)
+   local mark=inCart and ("+"..cart[inCart].qty.." ") or "  "
+   put(1,y,mark,"5",bg)
+   put(1+#mark,y,trim(title(r),w-#amount-#mark-1),"0",bg)
+   put(w-#amount+1,y,amount,"4",bg)
+   touch(1,y,w,1,function()detail(r)end)
   end
   if #items==0 then center(1,math.floor(h/2),w,notice~="" and notice or (searchId and "..." or "No items"),"8") end
   local last=math.max(1,math.ceil(total/math.min(48,capacity())))
@@ -453,7 +391,7 @@ local function paint()
   center(1,3,w,trim(title(focus),w),"4")
   center(1,4,w,trim(focus.key,w),"8")
   local base=focus.key:match(":(.-)#") or focus.key:match(":(.+)") or focus.key
-  if ko and words[base] then text(1,5,w,base,"0","f") else icon(math.floor((w-6)/2)+1,5,focus.key,"f") end
+  if ko and words[base] then text(1,5,w,base,"0","f") else center(1,6,w,trim(base,w),"0") end
   center(1,9,w,notice~="" and notice or ("Stock  "..focus.count),"5")
   local y=h-6
   button(1,y,5,1,"-",function()qty=tostring(math.max(1,(tonumber(qty) or 1)-1))end)
