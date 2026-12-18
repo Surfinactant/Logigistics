@@ -8,7 +8,7 @@ PROJECTS={'computercraft':'cc-tweaked','polyfactory':'polyfactory','farmersdelig
 GAME='26.3'
 CACHE=Path(os.getenv('LOCALAPPDATA',Path.home()/'.cache'))/'Logigistics'/'assets'
 MANIFEST='https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'
-HOSTS={'piston-meta.mojang.com','launchermeta.mojang.com','piston-data.mojang.com','launcher.mojang.com','api.modrinth.com','cdn.modrinth.com'}
+HOSTS={'resources.download.minecraft.net','piston-meta.mojang.com','launchermeta.mojang.com','piston-data.mojang.com','launcher.mojang.com','api.modrinth.com','cdn.modrinth.com'}
 
 def fetch(url,limit,digest=None,algorithm='sha1'):
     def check(u):
@@ -48,7 +48,7 @@ def download(ns):
             total=0
             for e in jar.infolist():
                 k=e.filename
-                if not re.fullmatch(r'assets/'+ns+r'/(?:textures/[a-z0-9_./-]+\.png|(?:models|items)/[a-z0-9_./-]+\.json)',k):continue
+                if not re.fullmatch(r'assets/'+ns+r'/(?:textures/[a-z0-9_./-]+\.png|(?:lang|models|items)/[a-z0-9_./-]+\.json)',k):continue
                 if '..' in k or e.file_size>1048576:continue
                 total+=e.file_size
                 if total>128<<20:raise ValueError('Resource size')
@@ -136,3 +136,61 @@ def png(packs,item):
                 raw=z.read(k)
                 if raw[:8]==b'\x89PNG\r\n\x1a\n' and max(struct.unpack('>II',raw[16:24]))<=2048:
                     return raw
+
+def korean():
+    lang=CACHE/'ko_kr.json'
+    if lang.exists():return json.loads(lang.read_bytes())
+    app=Path(os.getenv('APPDATA',Path.home()))
+    for folder in (app/'.minecraft/assets',app/'com.modrinth.theseus/meta/assets',app/'PrismLauncher/assets',Path.home()/'.minecraft/assets'):
+        for idx in sorted((folder/'indexes').glob('*.json'),key=lambda p:p.stat().st_mtime,reverse=True):
+            try:
+                h=json.loads(idx.read_bytes())['objects']['minecraft/lang/ko_kr.json']['hash']
+                if not re.fullmatch('[a-f0-9]{40}',h):continue
+                data=(folder/'objects'/h[:2]/h).read_bytes()
+                if hashlib.sha1(data).hexdigest()==h:return json.loads(data)
+            except (OSError,KeyError,ValueError):continue
+    manifest=json.loads(fetch(MANIFEST,4<<20))
+    releases={v['id']:v for v in manifest['versions'] if v['type']=='release'}
+    v=releases.get(GAME) or releases[manifest['latest']['release']]
+    index=json.loads(fetch(v['url'],4<<20,v['sha1']))['assetIndex']
+    h=json.loads(fetch(index['url'],16<<20,index['sha1']))['objects']['minecraft/lang/ko_kr.json']['hash']
+    data=fetch('https://resources.download.minecraft.net/'+h[:2]+'/'+h,4<<20,h)
+    result=json.loads(data)
+    CACHE.mkdir(parents=True,exist_ok=True)
+    lang.write_bytes(data)
+    return result
+
+LANG={'en_us':{},'ko_kr':{}}
+GUESSES=json.loads(Path(__file__).with_name('tentative.json').read_bytes())
+def read_names(z,names):
+    for ns in names:
+        for loc in LANG:
+            path=f'assets/{ns}/lang/{loc}.json'
+            if path not in z.NameToInfo or z.getinfo(path).file_size>4<<20:continue
+            try:
+                for k,v in json.loads(z.read(path)).items():
+                    if isinstance(v,str):LANG[loc].setdefault(k,v)
+            except (ValueError,AttributeError,zipfile.BadZipFile):continue
+
+def names(key,label):
+    ident=key.partition('#')[0]
+    ns,_,item=ident.partition(':')
+    if not _:return '',label,False
+    keys=[f'{k}.{ns}.{item}' for k in ('item','block')]
+    k=next((k for k in keys if k in LANG['en_us']),None)
+    if not k:k=next((k for k in keys if k in LANG['ko_kr'] or k in GUESSES),keys[0])
+    en=LANG['en_us'].get(k) or label
+    if '%' in en or en==ident:en=item.replace('_',' ').title()
+    kr=LANG['ko_kr'].get(k)
+    if kr and '%' not in kr:return kr,en,False
+    if k in GUESSES:return GUESSES[k],en,True
+    words={'iron':'철','gold':'금','golden':'황금','diamond':'다이아몬드','stone':'돌','copper':'구리','oak':'참나무','cobblestone':'조약돌','redstone':'레드스톤','steel':'강철','plate':'판','wood':'목재','bread':'빵','meat':'고기','apple':'사과','dust':'가루','bucket':'양동이','slab':'반 블록','planks':'판자','sword':'검','pickaxe':'곡괭이','ore':'광석','chest':'상자','ingot':'주괴','gear':'기어','machine':'기계','press':'압착기','motor':'모터','pipe':'관','block':'블록','filter':'필터','hammer':'망치','cable':'케이블','advanced':'고급','computer':'컴퓨터','shulker':'셜커','box':'상자','map':'지도','filled':'채워진','book':'책','enchanted':'마법이 부여된','wireless':'무선','modem':'모뎀','pocket':'포켓','monitor':'모니터'}
+    parts=en.split()
+    guess=' '.join(words.get(w.lower(),w) for w in parts)
+    if guess==en:guess=' '.join(words.get(w,w.title()) for w in item.split('_'))
+    if not re.search('[가-힣]',guess):guess=guess+' 아이템'
+    return guess,en,True
+
+def display(key,label):
+    kr,en,guess=names(key,label)
+    return (kr+(' (?)' if guess else '')+' ('+en+')') if kr else en
