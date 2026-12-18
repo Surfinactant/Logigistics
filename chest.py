@@ -102,30 +102,45 @@ class Chest(tk.Frame):
     def __init__(self,parent):
         super().__init__(parent,bg='#c6c6c6',padx=8,pady=8)
         self.assets=Assets()
-        self.canvas=c=tk.Canvas(self,bg='#c6c6c6',highlightthickness=0,width=504,height=216)
+        self.rows=[];self.selected=None;self.tip=None;self.images=[]
+        self.size=54
+        self.left=self.offset=self.columns=0
+        self.query=''
+        self.status=tk.Label(self,bg='#c6c6c6',fg='#29232d')
+        self.status.pack(side='bottom',pady=(5,0))
+        self.scrollbar=tk.Scrollbar(self,orient='vertical',command=self.scroll)
+        self.scrollbar.pack(side='right',fill='y')
+        self.canvas=c=tk.Canvas(self,bg='#c6c6c6',highlightthickness=0,width=1,height=1,takefocus=True)
         c.pack(fill='both',expand=True)
-        self.rows=[];self.selected=None;self.page=0;self.tip=None;self.images=[]
-        bar=tk.Frame(self,bg='#c6c6c6');bar.pack(fill='x',pady=(6,0))
-        for direction,side,label in [(-1,'left','◀'),(1,'right','▶')]:
-            tk.Button(bar,text=label,width=6,command=lambda v=direction:self.turn(v)).pack(side=side)
-        self.status=tk.Label(bar,bg='#c6c6c6',fg='#29232d')
-        self.status.pack()
         c.bind('<Configure>',lambda e:self.paint())
         c.bind('<Motion>',self.hover)
         c.bind('<Leave>',lambda e:self.hide())
         c.bind('<Button-1>',self.click)
-        c.bind('<MouseWheel>',lambda e:self.turn(-1 if e.delta>0 else 1))
-        for key,v in [('<Button-4>',-1),('<Button-5>',1)]:c.bind(key,lambda e,v=v:self.turn(v))
+        c.bind('<MouseWheel>',self.wheel)
+        for key,v in [('<Button-4>',-1),('<Button-5>',1),('<Up>',-1),('<Down>',1)]:
+            c.bind(key,lambda e,v=v:self.scroll('scroll',v,'units'))
+        c.bind('<Home>',lambda e:self.scroll('moveto',0))
+        c.bind('<End>',lambda e:self.scroll('moveto',1))
         self.bind('<Unmap>',lambda e:self.hide())
 
-    def update_rows(self,rows):
+    def update_rows(self,rows,query=''):
         if not self.assets.started:
             self.assets.start()
             self.after(200,self.poll)
-        if self.rows==rows:return
-        if [r['key'] for r in rows]!=[r['key'] for r in self.rows]:self.page=0
+        if self.rows==rows and self.query==query:return
+        positions={r['key']:i for i,r in enumerate(rows)}
+        if query!=self.query:
+            self.offset=0
+        elif self.columns and self.offset:
+            i=(self.offset//self.size)*self.columns
+            for j in range(i,min(i+self.columns,len(self.rows))):
+                key=self.rows[j]['key']
+                if key in positions:
+                    self.offset=(positions[key]//self.columns)*self.size+self.offset%self.size
+                    break
+        self.query=query
         self.rows=rows
-        if self.selected not in {r['key'] for r in rows}:self.selected=None
+        if self.selected not in positions:self.selected=None
         self.paint()
 
     def poll(self):
@@ -137,31 +152,58 @@ class Chest(tk.Frame):
     def hide(self):
         if self.tip:self.tip.destroy();self.tip=None
 
-    def turn(self,n):
-        self.page=max(0,self.page+n);self.paint()
+    def wheel(self,e):
+        # High-resolution Windows wheels may emit deltas smaller than 120.
+        scale=120 if self.tk.call('tk','windowingsystem')=='win32' else 1
+        pixels=round(e.delta*self.size/scale)
+        if e.delta and not pixels:pixels=1 if e.delta>0 else -1
+        self.scroll('scroll',-pixels,'pixels')
+        return 'break'
+
+    def scroll(self,action,value,unit=None):
+        if not self.columns:return
+        height=self.canvas.winfo_height()
+        extent=((len(self.rows)+self.columns-1)//self.columns)*self.size
+        if action=='moveto':
+            pos=round(float(value)*extent)
+        else:
+            step={'units':self.size,'pixels':1,'pages':max(1,height-self.size)}[unit]
+            pos=self.offset+int(value)*step
+        pos=max(0,min(pos,extent-height))
+        if pos!=self.offset:
+            self.offset=pos
+            self.paint()
 
     def paint(self):
         self.hide()
         c=self.canvas
         w,h=c.winfo_width(),c.winfo_height()
-        if min(w,h)<50:return
+        if min(w,h)<2:return
+        size=self.size
+        cols=max(1,w//size)
+        if self.columns and self.columns!=cols:
+            anchor=self.offset//size*self.columns
+            self.offset=(anchor//cols)*size+self.offset%size
+        self.columns=cols
+        self.left=max(0,(w-cols*size)//2)
+        extent=((len(self.rows)+cols-1)//cols)*size
+        self.offset=max(0,min(self.offset,extent-h))
+        self.scrollbar.set(self.offset/max(1,extent),min(1,(self.offset+h)/max(1,extent)))
+        first=self.offset//size*cols
+        stop=min(len(self.rows),((self.offset+h+size-1)//size)*cols)
         c.delete('all');self.images=[]
-        self.size=size=max(1,min(68,w//9,h))
-        self.left=(w-9*size)//2
-        self.cap=9*max(1,h//size)
-        pages=max(1,(len(self.rows)+self.cap-1)//self.cap)
-        self.page=min(self.page,pages-1)
         msg='공식 PNG 로딩 중' if self.assets.loading else ('일부 리소스 다운로드 실패' if self.assets.errors else '마우스를 올려 상세 보기')
-        self.status.config(text=f'{self.page+1} / {pages}    ·    {len(self.rows):,}종    ·    {msg}')
-        for i in range(self.cap):
-            x,y=self.left+i%9*size,i//9*size
-            j=self.page*self.cap+i
-            row=self.rows[j] if j<len(self.rows) else None
+        self.status.config(text=f'{len(self.rows):,}종    ·    {msg}')
+        if not self.rows:
+            c.create_text(w//2,h//2,text='검색 결과가 없습니다' if self.query else '표시할 재고가 없습니다',fill='#494949')
+            return
+        for j in range(first,stop):
+            x,y=self.left+j%cols*size,j//cols*size-self.offset
+            row=self.rows[j]
             active=row and self.selected==row['key']
             c.create_rectangle(x,y,x+size-1,y+size-1,fill='#fff',outline='')
             c.create_rectangle(x,y,x+size-3,y+size-3,fill='#393939',outline='')
             c.create_rectangle(x+3,y+3,x+size-3,y+size-3,fill='#bb9956' if active else '#878787',outline='#ffcf66' if active else '')
-            if not row:continue
             img=self.assets.icon(row['key'].split('#')[0])
             self.images.append(img)
             if img:c.create_image(x+size//2,y+size//2-2,image=img)
@@ -174,13 +216,13 @@ class Chest(tk.Frame):
                 c.create_text(x+size-5+offset,y+size-4+offset,text=label,anchor='se',fill=color,font=('Consolas',11,'bold'))
 
     def at(self,e):
-        if not hasattr(self,'size'):return
+        if not self.columns or not 0<=e.y<self.canvas.winfo_height():return
         x=(e.x-self.left)//self.size
-        i=e.y//self.size*9+x
-        j=self.page*self.cap+i
-        if 0<=x<9 and 0<=i<self.cap and j<len(self.rows):return self.rows[j]
+        j=(e.y+self.offset)//self.size*self.columns+x
+        if 0<=x<self.columns and 0<=j<len(self.rows):return self.rows[j]
 
     def click(self,e):
+        self.canvas.focus_set()
         r=self.at(e)
         self.selected=r['key'] if r else None
         self.paint();self.hover(e)
