@@ -1,4 +1,4 @@
--- Logigistics 3.0 | Surfinactant/Logigistics
+-- Logigistics 3.1 | Surfinactant/Logigistics
 local mode=...
 local sessionUrl,sessionKey=quickUrl,quickToken
 local cfg="/logi.cfg"
@@ -196,6 +196,47 @@ local function note(msg)
  save("/logi.history",logs)
 end
 local function key(x) return x.name..(x.nbt and "#"..x.nbt or "") end
+-- Send display data to the desktop only. The NBT digest is an identity, not a payload.
+local details={}
+local function describeItem(d)
+ local t={}
+ local function plain(v)
+  if type(v)=="string" then return v:sub(1,240) end
+  if type(v)=="number" or type(v)=="boolean" then return v end
+ end
+ for _,key in ipairs({"maxDamage","damage","unbreakable","maxCount","mapId","mapID","mapName","mapScale","dimension","centerX","centerZ"}) do
+  t[key]=plain(d[key])
+ end
+ for _,key in ipairs({"lore","potionEffects","enchantments"}) do
+  if type(d[key])=="table" then
+   local lines={}
+   for i,v in ipairs(d[key]) do
+    if i>32 then break end
+    if type(v)=="table" then
+     lines[#lines+1]={name=plain(v.name),displayName=plain(v.displayName),level=plain(v.level),duration=plain(v.duration)}
+    elseif type(v)=="string" then lines[#lines+1]=plain(v) end
+   end
+   if #lines>0 then t[key]=lines end
+  end
+ end
+ local comp=type(d.components)=="table" and d.components or {}
+ t.mapId=t.mapId or t.mapID or plain(comp["minecraft:map_id"]) or plain(d.map)
+ local box=d.contents or d.items or d.container or comp["minecraft:container"]
+ if type(box)=="table" then
+  t.contents={};t.contentsKnown=next(box)==nil
+  for _,entry in pairs(box) do
+   if type(entry)=="table" then
+    local v=entry.item or entry
+    if type(v)=="table" and type(v.name or v.id)=="string" then
+     t.contentsKnown=true
+     t.contents[#t.contents+1]={name=plain(v.displayName or v.name or v.id),count=plain(v.count or v.Count)}
+    end
+   end
+   if #t.contents>=27 then break end
+  end
+ end
+ return t
+end
 local labels={}
 local bins={}
 local function describe(n,role,list,size)
@@ -219,7 +260,10 @@ local function scan()
     if not stock[k] then
      if not labels[k] then
       local d=call(n,"getItemDetail",slot)
-      labels[k]=d and d.displayName or x.name
+      if d and key(d)==k then
+       labels[k]=d.displayName or x.name
+       details[k]=describeItem(d)
+      else labels[k]=x.name end
      end
      stock[k]={key=k,label=labels[k],search=(k.." "..labels[k]):lower(),count=0,loc={}}
      rows[#rows+1]=stock[k]
@@ -247,6 +291,7 @@ local function scan()
    end
   end
  end
+ for k in pairs(labels) do if not stock[k] or not details[k] then labels[k]=nil;details[k]=nil end end
  table.sort(rows,function(a,b)return a.key<b.key end)
 end
 local function move(n,slot,k,dest,count)
@@ -298,7 +343,7 @@ local function sync()
  if not endpoint or endpoint=="" then return end
  if not http then link="HTTP OFF";return end
  local data={bins=bins,version=2,devices=discover(true),settings={desks=c.desks or {},input=c.input or "",output=c.output or "",store=c.store or {},auto=auto,interval=c.interval or 4,revision=c.revision or 0},pc=os.getComputerID(),items={},logs=logs,missing=missing,used=used,total=total,result=result,status=status}
- for i,r in ipairs(rows) do data.items[i]={key=r.key,label=r.label,count=r.count} end
+ for i,r in ipairs(rows) do data.items[i]={key=r.key,label=r.label,count=r.count,detail=details[r.key]} end
  local ok,h,err,fail=pcall(http.post,{url=endpoint.."/sync",body=textutils.serializeJSON(data),
   headers={["Content-Type"]="application/json",Authorization="Bearer "..(sessionKey or c.token)},timeout=4,redirect=false})
  if not ok or not h then
