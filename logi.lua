@@ -109,12 +109,51 @@ local function validate(t)
  end
  return false,"Check devices and shared cable"
 end
+local prefixes={store="STOR",out="EXP",["in"]="INC"}
+local function assignTags(t)
+ local changed=false
+ t.tags=t.tags or {}
+ local seen,used={},{}
+ for _,v in pairs(t.tags) do used[v:lower()]=true end
+ local function add(n,role)
+  if not n or n=="" or seen[n] then return end
+  seen[n]=true
+  local id=role.."/"..n
+  if t.tags[id] then return end
+  local i=1
+  local prefix=prefixes[role].."#"
+  while used[(prefix..string.format("%03d",i)):lower()] do i=i+1 end
+  t.tags[id]=prefix..string.format("%03d",i)
+  used[t.tags[id]:lower()]=true
+  changed=true
+ end
+ for _,n in ipairs(t.store or {}) do add(n,"store") end
+ add(t.output,"out");add(t.input,"in")
+ for _,d in ipairs(t.desks or {}) do
+  for _,n in ipairs(d.ins) do add(n,"in") end
+  for _,n in ipairs(d.outs) do add(n,"out") end
+ end
+ return changed
+end
+local function renameTag(b,name)
+ if not b or not name:match("^[%w_#%-]+$") or #name>20 then return "Select chest. Use A-Z 0-9 # _ - (1-20)" end
+ local id=b.role.."/"..b.name
+ if not c.tags[id] then return "Settings changed" end
+ for k,v in pairs(c.tags) do
+  if k~=id and name:lower()==v:lower() then return "Tag already used" end
+ end
+ c.tags[id]=name;b.tag=name
+ c.revision=(c.revision or 0)+1
+ save(cfg,c)
+ return "Saved "..name
+end
 local function apply(t)
  if type(t)=="table" and t.desks==nil then t.desks=c.desks end
  local ok,why=validate(t)
  if not ok then return false,why end
- local nextCfg={desks=t.desks,input=t.input~="" and t.input or nil,output=t.output,store=t.store,auto=t.auto,
+ local nextCfg={tags=c.tags,desks=t.desks,input=t.input~="" and t.input or nil,output=t.output,store=t.store,auto=t.auto,
   interval=t.interval,url=c.url,token=c.token,revision=(c.revision or 0)+1}
+ assignTags(nextCfg)
  save(cfg,nextCfg)
  c=nextCfg
  return true,"Settings saved"
@@ -186,6 +225,7 @@ if mode~="watch" and ((not c.store and not sessionUrl and (not c.url or c.url=="
 end
 local rows,stock,missing,used,total={}, {},{},0,0
 local logs=loadFile("/logi.history",{})
+if c.store and mode~="watch" and assignTags(c) then save(cfg,c) end
 local status,link="Ready","LOCAL"
 local auto=hasInput(c) and c.auto~=false
 if not c.store then status="Use desktop > Warehouse settings" end
@@ -240,7 +280,7 @@ end
 local labels={}
 local bins={}
 local function describe(n,role,list,size)
- local b={name=n,role=role,online=list~=nil and size~=nil,size=size or 0,slots={}}
+ local b={name=n,role=role,tag=c.tags and c.tags[role.."/"..n],online=list~=nil and size~=nil,size=size or 0,slots={}}
  for slot,x in pairs(list or {}) do
   local k=key(x)
   b.slots[#b.slots+1]={slot=slot,key=k,label=labels[k] or x.name,count=x.count}
@@ -342,7 +382,7 @@ local function sync()
  local endpoint=sessionUrl or c.url
  if not endpoint or endpoint=="" then return end
  if not http then link="HTTP OFF";return end
- local data={bins=bins,version=2,devices=discover(true),settings={desks=c.desks or {},input=c.input or "",output=c.output or "",store=c.store or {},auto=auto,interval=c.interval or 4,revision=c.revision or 0},pc=os.getComputerID(),items={},logs=logs,missing=missing,used=used,total=total,result=result,status=status}
+ local data={webOrders=1,bins=bins,version=2,devices=discover(true),settings={desks=c.desks or {},input=c.input or "",output=c.output or "",store=c.store or {},auto=auto,interval=c.interval or 4,revision=c.revision or 0},pc=os.getComputerID(),items={},logs=logs,missing=missing,used=used,total=total,result=result,status=status}
  for i,r in ipairs(rows) do data.items[i]={key=r.key,label=r.label,count=r.count,detail=details[r.key]} end
  local ok,h,err,fail=pcall(http.post,{url=endpoint.."/sync",body=textutils.serializeJSON(data),
   headers={["Content-Type"]="application/json",Authorization="Bearer "..(sessionKey or c.token)},timeout=4,redirect=false})
@@ -364,7 +404,15 @@ local function sync()
    scan()
   else result.error=why;status=why end
  elseif c.store and type(job.qty)=="number" and job.qty%1==0 and job.qty>=1 and job.qty<=1000000 and type(job.key)=="string" then
-  result={id=job.id,moved=withdraw(job.key,job.qty,"PC")}
+  if job.kind=="web" then
+   local dest=job.target
+   local allowed=dest==c.output
+   for _,d in ipairs(c.desks or {}) do
+    for _,n in ipairs(d.outs) do if n==dest then allowed=true end end
+   end
+   if not allowed or type(dest)~="string" or job.qty>4096 then result={id=job.id,error="Invalid destination"}
+   else result={id=job.id,moved=withdraw(job.key,job.qty,"WEB",{dest})} end
+  else result={id=job.id,moved=withdraw(job.key,job.qty,"PC")} end
   scan()
  end
 end
@@ -374,7 +422,7 @@ if mode=="watch" then
  assert(http and url:match("^https?://") and #token>=16,"Check URL/key and HTTP")
  print("Read only: all wired inventories. Ctrl+T exits")
  while true do
-  c={store=discover(true)}
+  c={store=discover(true),tags=c.tags};assignTags(c)
   scan()
   local ok,h,err,fail=pcall(http.post,{url=url.."/observe",
    body=textutils.serializeJSON({pc=os.getComputerID(),bins=bins}),
@@ -488,7 +536,43 @@ end
 local function label(r)
  return r.label..(r.key:find("#",1,true) and " @"..r.key:sub(-7) or "")
 end
+local editing=mode=="tag"
+local tagPage,target,draft,tagMessage=1,nil,"","Select a chest"
+local function tagScreen()
+ local cap=h-6
+ local pages=math.max(1,math.ceil(#bins/cap))
+ tagPage=math.max(1,math.min(pages,tagPage))
+ line(1," [Back]  Chest tags   "..tagPage.."/"..pages,colors.orange,colors.black)
+ line(2," Alias                 Device",colors.gray)
+ visible={}
+ for y=3,h-4 do
+  local b=bins[(tagPage-1)*cap+y-2]
+  visible[y]=b
+  line(y,b and string.format(" %-21s %s",b.tag or "-",b.name) or "",b and b.name==target and colors.blue or colors.black)
+ end
+ line(h-3," [ < ] [ > ]   "..(target or ""),colors.gray)
+ line(h-2," Tag: "..draft.."_",colors.black,colors.yellow)
+ line(h-1," [ SAVE ]    [ Clear ]    [ Back ]",colors.orange,colors.black)
+ line(h,tagMessage)
+end
+local function tagEvent(e,a,x,y)
+ local commit=false
+ if e=="mouse_scroll" then tagPage=tagPage+a
+ elseif e=="mouse_click" and a==1 then
+  if visible[y] then target=visible[y].name;draft="";tagMessage="Type tag, then Enter"
+  elseif y==1 or (y==h-1 and x>=25) then editing=false
+  elseif y==h-3 and x<=12 then tagPage=tagPage+(x<=6 and -1 or 1)
+  elseif y==h-1 then if x<=10 then commit=true else draft="" end end
+ elseif e=="char" or e=="paste" then draft=(draft..a:gsub("[^%w_#%-]","")):sub(1,20)
+ elseif e=="key" and a==keys.backspace then draft=draft:sub(1,-2)
+ elseif e=="key" and a==keys.enter then commit=true end
+ if commit then
+  tagMessage="Select a chest"
+  for _,b in ipairs(bins) do if b.name==target then tagMessage=renameTag(b,draft);break end end
+ end
+end
 local function draw()
+ if editing then tagScreen();return end
  if revision~=c.revision then selected=nil;revision=c.revision;page=1 end
  local list={}
  for _,r in ipairs(rows) do
@@ -497,7 +581,7 @@ local function draw()
  local cap=h-7
  local pages=math.max(1,math.ceil(#list/cap))
  page=math.min(pages,math.max(1,page))
- line(1," DC #"..os.getComputerID().."  "..link.."  "..#(c.desks or {}).." desks  "..used.."/"..total,colors.orange,colors.black)
+ line(1," [Tags] DC #"..os.getComputerID().."  "..link.."  "..#(c.desks or {}).." desks  "..used.."/"..total,colors.orange,colors.black)
  line(2," Find  "..filter..(field=="search" and "_" or ""),colors.gray)
  line(3," Item   "..page.."/"..pages.."    Offline "..#missing.."      Count",colors.black,#missing>0 and colors.red or colors.orange)
  visible={}
@@ -546,6 +630,9 @@ while true do
  end
  if os.clock()>=deadline then e,a="timer",timer else e,a,x,y=os.pullEvent() end
  if e=="timer" and a==timer then refresh();timer=os.startTimer(c.interval or 4);deadline=os.clock()+(c.interval or 4)
+ elseif e=="key" and a==keys.f10 then break
+ elseif editing then tagEvent(e,a,x,y)
+ elseif e=="mouse_click" and a==1 and y==1 and x<=8 then editing=true
  elseif e=="mouse_scroll" then page=page+a
  elseif e=="mouse_click" and a==1 then
   if visible[y] then selected=visible[y].key;field="qty"
